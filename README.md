@@ -6,6 +6,7 @@ Solutions with Kotlin.
 
 | Puzzle | Solution | SLOC | Themes |
 |--------|----------|------|--------|
+| [Day 1: Dusty Shed](https://adventofcode.com/2026/day/1) | [`Day01.kt`](src/main/kotlin/Day01.kt) | 14 | Frequency counting, sorting, and product aggregation |
 
 ## Blog TODO
 
