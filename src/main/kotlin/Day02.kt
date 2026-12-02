@@ -10,31 +10,23 @@ class Day02(val input: String) {
     }
     
     fun part1(): Int {
-        println(distanceMap)
         var curPos = 'r'
         return input.fold(0) { total, c ->
             val distance = distanceMap.getValue(curPos to c)
-            //println("Moving from $curPos to $c, distance = $distance, total = ${total + distance}")
             curPos = c
             total + distance
         }
     }
     
     fun part2(): Int {
-        val remaining = input.groupingBy { it }.eachCount().toMutableMap()
+        val remaining = input.toMutableList()
         var current = 'r'
         var total = 0
 
         while (remaining.isNotEmpty()) {
-            val next = remaining.keys.maxBy { distanceMap.getValue(current to it) }
+            val next = remaining.maxBy { distanceMap.getValue(current to it) }
             total += distanceMap.getValue(current to next)
-
-            val count = remaining.getValue(next)
-            if (count == 1) {
-                remaining.remove(next)
-            } else {
-                remaining[next] = count - 1
-            }
+            remaining.remove(next)
             current = next
         }
 
