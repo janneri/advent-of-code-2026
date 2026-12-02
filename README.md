@@ -7,6 +7,7 @@ Solutions with Kotlin.
 | Puzzle | Solution | SLOC | Themes |
 |--------|----------|------|--------|
 | [Day 1: Dusty Shed](https://adventofcode.com/2026/day/1) | [`Day01.kt`](src/main/kotlin/Day01.kt) | 14 | Frequency counting, sorting, and product aggregation |
+| [Day 2: Fulminating Farmland](https://adventofcode.com/2026/day/2) | [`Day02.kt`](src/main/kotlin/Day02.kt) | 37 | Circular waypoint distances and greedy rearrangement |
 
 ## Blog TODO
 
