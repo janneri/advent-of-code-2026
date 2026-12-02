@@ -13,6 +13,26 @@ Solutions with Kotlin.
 
 These are my notes from last year. I'll update the blog with new tips and idioms as I solve the 2026 puzzles.
 
+### What is new in Kotlin this year?
+
+Kotlin 2.4 adds a few features that can help with common puzzle tasks. See the [official Kotlin 2.4 release notes](https://kotlinlang.org/docs/whatsnew24.html) for the full list.
+
+- **Sortedness checks** ([stable](https://kotlinlang.org/docs/whatsnew24.html#support-for-checking-sorted-order)): `isSorted()`, `isSortedDescending()`, and selector/comparator variants check ordering without sorting or copying the input. They stop at the first out-of-order pair.
+
+  ```kotlin
+  listOf(1, 3, 2).isSorted() // false
+  ```
+
+- **Unsigned-to-`BigInteger` conversion on the JVM** ([stable](https://kotlinlang.org/docs/whatsnew24.html#new-api-for-converting-unsigned-integers-to-biginteger-on-the-jvm)): `UInt.toBigInteger()` and `ULong.toBigInteger()` are useful when puzzle calculations exceed signed integer limits.
+
+- **Collection literals** ([experimental](https://kotlinlang.org/docs/whatsnew24.html#support-for-collection-literals)): bracket syntax can concisely define small constants such as directions. It requires the `-Xcollection-literals` compiler option, which this project does not enable.
+
+  ```kotlin
+  val directions: List<Pair<Int, Int>> = [0 to 1, 1 to 0, 0 to -1, -1 to 0]
+  ```
+
+- **Map fallback variants** ([experimental](https://kotlinlang.org/docs/whatsnew24.html#new-map-fallback-functions-to-distinguish-null-values-and-missing-keys)): `getOrPutIfMissing()` distinguishes an absent key from a key explicitly mapped to `null`, which can help with nullable memoization caches. These APIs require `@OptIn(ExperimentalStdlibApi::class)`.
+
 ### Mod vs Rem in Kotlin
 
 If you come from Java, Python, or C++, you might expect `%` to always yield a non-negative result. In Kotlin (like Java), `%` and `rem` return the remainder, which can be negative if the dividend is negative. The `mod` function, however, always returns a non-negative result, making it ideal for wrapping indices (such as circular buffers or dials).
@@ -23,7 +43,7 @@ If you come from Java, Python, or C++, you might expect `%` to always yield a no
 | `(-3).rem(100)`    | -3     | Equivalent to `%`                     |
 | `(-3).mod(100)`    | 97     | Always non-negative, wraps correctly  |
 
-For example, in Day 1, the puzzle involved a dial `0..99` that could be turned left or right and wraps around zero. Using `%` could lead to negative positions, which are invalid for the dial. Using `mod` ensures the position wraps correctly within `0..99`.
+For example, in `2025 Day 1` , the puzzle involved a dial `0..99` that could be turned left or right and wraps around zero. Using `%` could lead to negative positions, which are invalid for the dial. Using `mod` ensures the position wraps correctly within `0..99`.
 
 ```kotlin
 fun turnDial(start: Int, steps: Int): Int = (start + steps).mod(100)
@@ -31,6 +51,17 @@ fun turnDial(start: Int, steps: Int): Int = (start + steps).mod(100)
 turnDial(5, 10)  // Returns 15
 turnDial(5, -10) // Returns 95
 ```
+
+Day 2 uses the same wrapping idea for its circular waypoint pattern, `roygbv`. For each starting waypoint, it checks distances from 1 through 6 and wraps the resulting index with `% pattern.length`. For example, `b` is at index 4, so moving 6 steps gives `(4 + 6) % 6 == 4`, which lands back on `b`. Starting at `v` (index 5), moving 5 steps gives `(5 + 5) % 6 == 4`, reaching `b`.
+
+```kotlin
+val pattern = "roygbv"
+val fromIndex = 4 // b
+val distance = 6
+val toIndex = (fromIndex + distance) % pattern.length // 4, the index of b
+```
+
+In Day 2, the value before `%` is always non-negative, so `%` wraps the index as intended. The distinction between `%` and `mod` matters when the value can be negative, as in `2025 Day 1`'s dial example.
 
 ### The runningFold
 
