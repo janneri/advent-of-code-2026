@@ -1,22 +1,18 @@
 class Day02(val input: String) {
-    private val pattern = "roygbv"
+    private val colors = "roygbv"
     private val distanceMap = buildMap {
-        pattern.forEachIndexed { fromIndex, from ->
-            (1..pattern.length).forEach { distance ->
-                val toIndex = (fromIndex + distance) % pattern.length
-                put(from to pattern[toIndex], distance)
+        colors.forEachIndexed { fromIdx, from ->
+            (1..colors.length).forEach { dist ->
+                val toIndex = (fromIdx + dist) % colors.length
+                put(from to colors[toIndex], dist)
             }
         }
     }
-    
-    fun part1(): Int {
-        var curPos = 'r'
-        return input.fold(0) { total, c ->
-            val distance = distanceMap.getValue(curPos to c)
-            curPos = c
-            total + distance
+
+    fun part1(): Int =
+        ("r$input").zipWithNext().sumOf { (from, to) ->
+            distanceMap.getValue(from to to)
         }
-    }
     
     fun part2(): Int {
         val remaining = input.toMutableList()
