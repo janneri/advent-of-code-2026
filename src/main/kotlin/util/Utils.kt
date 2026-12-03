@@ -119,19 +119,23 @@ data class LongCoord(val x: Long, val y: Long) {
     override fun toString() = "($x, $y)"
 }
 
-data class Coord(val x: Int, val y: Int): Comparable<Coord> {
-    fun neighbors(): List<Coord> = Direction.entries.map { this.move(it) }
-    fun neighborsIncludingDiagonal(): Set<Coord> = IDirection.entries.map { this.move(it) }.toSet()
-    fun corners(): List<Coord> = listOf(
-        Coord(this.x - 1, this.y - 1),
-        Coord(this.x + 1, this.y - 1),
-        Coord(this.x - 1, this.y + 1),
-        Coord(this.x + 1, this.y + 1)
+data class Vec(val dx: Int, val dy: Int) {
+    fun turnRight() = Vec(-dy, dx)
+}
+
+data class Point(val x: Int, val y: Int): Comparable<Point> {
+    fun neighbors(): List<Point> = Direction.entries.map { this.move(it) }
+    fun neighborsIncludingDiagonal(): Set<Point> = IDirection.entries.map { this.move(it) }.toSet()
+    fun corners(): List<Point> = listOf(
+        Point(this.x - 1, this.y - 1),
+        Point(this.x + 1, this.y - 1),
+        Point(this.x - 1, this.y + 1),
+        Point(this.x + 1, this.y + 1)
     )
 
-    fun distanceTo(c: Coord): Int = abs(this.x - c.x) + abs(this.y - c.y)
+    fun distanceTo(c: Point): Int = abs(this.x - c.x) + abs(this.y - c.y)
 
-    fun directionTo(c: Coord): Direction = when {
+    fun directionTo(c: Point): Direction = when {
         x < c.x -> Direction.RIGHT
         x > c.x -> Direction.LEFT
         y < c.y -> Direction.DOWN
@@ -139,31 +143,34 @@ data class Coord(val x: Int, val y: Int): Comparable<Coord> {
     }
 
     fun move(direction: IDirection, amount: Int = 1) =
-        Coord(x + amount * direction.dx, y + amount * direction.dy)
+        Point(x + amount * direction.dx, y + amount * direction.dy)
 
     fun move(direction: Direction, amount: Int = 1) =
-        Coord(x + amount * direction.dx, y + amount * direction.dy)
+        Point(x + amount * direction.dx, y + amount * direction.dy)
 
     fun move(xDiff: Int, yDiff: Int) =
-        Coord(x + xDiff, y + yDiff)
+        Point(x + xDiff, y + yDiff)
 
-    operator fun plus(other: Coord): Coord =
-        Coord(x + other.x, y + other.y)
+    operator fun plus(other: Point): Point =
+        Point(x + other.x, y + other.y)
 
-    operator fun minus(other: Coord): Coord =
-        Coord(x - other.x, y - other.y)
+    operator fun plus(vec: Vec): Point =
+        Point(x + vec.dx, y + vec.dy)
 
-    fun moveCollect(direction: Direction, amount: Int = 1): List<Coord> =
+    operator fun minus(other: Point): Point =
+        Point(x - other.x, y - other.y)
+
+    fun moveCollect(direction: Direction, amount: Int = 1): List<Point> =
         (0 .. amount).map { steps ->
             this.move(direction, steps)
         }
 
-    fun moveCollect(direction: IDirection, amount: Int = 1): List<Coord> =
+    fun moveCollect(direction: IDirection, amount: Int = 1): List<Point> =
         (0 .. amount).map { steps ->
             this.move(direction, steps)
         }
 
-    fun moveUntil(direction: Direction, predicate: (Coord) -> Boolean): Coord {
+    fun moveUntil(direction: Direction, predicate: (Point) -> Boolean): Point {
         val maxMoves = 10000
         var newCoord = this
 
@@ -178,43 +185,43 @@ data class Coord(val x: Int, val y: Int): Comparable<Coord> {
         throw IllegalArgumentException("Too many (> $maxMoves) moves!")
     }
 
-    fun teleport(gridWidth: Int, gridHeight: Int): Coord =
-        Coord(
+    fun teleport(gridWidth: Int, gridHeight: Int): Point =
+        Point(
             if (x < 0) gridWidth + x else x % gridWidth,
             if (y < 0) gridHeight + y else y % gridHeight
         )
 
     override fun toString() = "($x, $y)"
 
-    override fun compareTo(other: Coord) = compareValuesBy(this, other,
+    override fun compareTo(other: Point) = compareValuesBy(this, other,
         { it.y },
         { it.x }
     )
 
     companion object {
-        fun of(input: String): Coord = input.split(",")
-            .let { (x, y) -> Coord(x.trim().toInt(), y.trim().toInt()) }
+        fun of(input: String): Point = input.split(",")
+            .let { (x, y) -> Point(x.trim().toInt(), y.trim().toInt()) }
     }
 }
 
-data class Line(val start: Coord, val end: Coord) {
-    val xDiff: Int get() = end.x - start.x
-    val yDiff: Int get() = end.y - start.y
+data class Line(val start: Point, val end: Point) {
+    val dx: Int get() = end.x - start.x
+    val dy: Int get() = end.y - start.y
 }
 
-typealias Path = List<Coord>
+typealias Path = List<Point>
 
 infix fun Any.log(n: Int) {
     if (n == 1) println(this)
 }
 
-fun drawGrid(coords: Set<Coord>, tileSymbolAt: (Coord) -> Char) {
+fun drawGrid(coords: Set<Point>, tileSymbolAt: (Point) -> Char) {
     val yRange = coords.minBy { it.y }.y..coords.maxBy { it.y }.y
     val xRange = coords.minBy { it.x }.x..coords.maxBy { it.x }.x
 
     for (y in yRange) {
         for (x in xRange) {
-            val coord = Coord(x, y)
+            val coord = Point(x, y)
             print(tileSymbolAt(coord))
         }
         println()
@@ -223,23 +230,23 @@ fun drawGrid(coords: Set<Coord>, tileSymbolAt: (Coord) -> Char) {
 
 data class Grid<T>(val width: Int,
                    val height: Int,
-                   val tileMap: Map<Coord, T>
+                   val tileMap: Map<Point, T>
 ) {
-    operator fun get(coord: Coord): T? = tileMap[coord]
-    operator fun contains(coord: Coord): Boolean = tileMap.containsKey(coord)
+    operator fun get(coord: Point): T? = tileMap[coord]
+    operator fun contains(coord: Point): Boolean = tileMap.containsKey(coord)
 
     fun lastY(): Int = height - 1
-    fun centerCoord() = Coord(width / 2, height / 2)
-    fun coords(): Set<Coord> = tileMap.keys
-    fun coordsWithout(coord: Coord): Set<Coord> = tileMap.keys.filter { it != coord }.toSet()
-    fun findCoords(tile: T): Set<Coord> = tileMap.filterValues { it == tile }.keys.toSet()
-    fun getCoord(tile: T): Coord = findCoords(tile).first()
+    fun centerCoord() = Point(width / 2, height / 2)
+    fun coords(): Set<Point> = tileMap.keys
+    fun coordsWithout(coord: Point): Set<Point> = tileMap.keys.filter { it != coord }.toSet()
+    fun findCoords(tile: T): Set<Point> = tileMap.filterValues { it == tile }.keys.toSet()
+    fun getCoord(tile: T): Point = findCoords(tile).first()
 
-    fun findCoordsByTile(predicate: (T) -> Boolean): Set<Coord> =
+    fun findCoordsByTile(predicate: (T) -> Boolean): Set<Point> =
         tileMap.filterValues { predicate(it) }.keys.toSet()
 
-    fun findPath(start: Coord, end: Coord, walls: Set<Coord>): util.Path? {
-        val seen = mutableSetOf<Coord>()
+    fun findPath(start: Point, end: Point, walls: Set<Point>): util.Path? {
+        val seen = mutableSetOf<Point>()
         val queue = PriorityQueue<util.Path>(compareBy { it.size }).apply { add(listOf(start)) }
 
         while (queue.isNotEmpty()) {
@@ -257,7 +264,7 @@ data class Grid<T>(val width: Int,
         return null
     }
 
-    fun findAllShortestPaths(start: Coord, end: Coord, walls: Set<Coord>): List<util.Path> {
+    fun findAllShortestPaths(start: Point, end: Point, walls: Set<Point>): List<util.Path> {
         val queue = PriorityQueue<util.Path>(compareBy { it.size }).apply { add(listOf(start)) }
         val shortestPaths = mutableListOf<util.Path>()
         var shortestPathLength = Int.MAX_VALUE
@@ -286,16 +293,16 @@ data class Grid<T>(val width: Int,
 
     companion object {
         fun of(lines: List<String>): Grid<Char> {
-            val tiles: Map<Coord, Char> = lines.flatMapIndexed { y, line ->
-                line.mapIndexed { x, char -> Coord(x, y) to char }
+            val tiles: Map<Point, Char> = lines.flatMapIndexed { y, line ->
+                line.mapIndexed { x, char -> Point(x, y) to char }
             }.toMap()
 
             return Grid(lines[0].length, lines.size, tiles)
         }
 
         fun ofInts(lines: List<String>): Grid<Int> {
-            val tiles: Map<Coord, Int> = lines.flatMapIndexed { y, line ->
-                line.mapIndexed { x, char -> Coord(x, y) to char.digitToInt() }
+            val tiles: Map<Point, Int> = lines.flatMapIndexed { y, line ->
+                line.mapIndexed { x, char -> Point(x, y) to char.digitToInt() }
             }.toMap()
 
             return Grid(lines[0].length, lines.size, tiles)
@@ -304,7 +311,7 @@ data class Grid<T>(val width: Int,
         fun generate(width: Int, height: Int): Grid<Char> {
             return Grid(width, height, (0..<height)
                 .flatMap { y ->
-                    (0..<width).map { x -> Coord(x, y) to '.'}
+                    (0..<width).map { x -> Point(x, y) to '.'}
                 }.toMap())
         }
     }

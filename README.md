@@ -8,6 +8,7 @@ Solutions with Kotlin.
 |--------|----------|------|--------|
 | [Day 1: Dusty Shed](https://adventofcode.com/2026/day/1) | [`Day01.kt`](src/main/kotlin/Day01.kt) | 14 | Frequency counting, sorting, and product aggregation |
 | [Day 2: Fulminating Farmland](https://adventofcode.com/2026/day/2) | [`Day02.kt`](src/main/kotlin/Day02.kt) | 37 | Circular waypoint distances and greedy rearrangement |
+| [Day 3: Foggy Forest](https://adventofcode.com/2026/day/3) | [`Day03.kt`](src/main/kotlin/Day03.kt) | 26 | Axis-aligned and rotated square detection |
 
 ## Blog TODO
 
@@ -87,7 +88,7 @@ In Day 4, `generateSequence` can be used to express iterative state changes with
 Original approach:
 ```kotlin
 fun part2(): Int {
-    val removed = mutableSetOf<Coord>()
+    val removed = mutableSetOf<Point>()
     while (true) {
         val newRemoved = grid.findCoords('@')
             .filter { it !in removed }
@@ -107,7 +108,7 @@ fun part2(): Int {
 Refactored with `generateSequence`:
 ```kotlin
 fun part2(): Int {
-    val removed = mutableSetOf<Coord>()
+    val removed = mutableSetOf<Point>()
     generateSequence {
         grid.findCoords('@')
             .filter { it !in removed }
@@ -182,24 +183,24 @@ println(columns) // Output: [[1], [2, 4], [3, 5, 6], [], [1, 1, 9], [2, 8]]
 ### Use operators for grid utils
 
 Kotlin allows operator overloading.
-For example, defining `plus` and `minus` operators for a `Coord` class can simplify neighbor calculations.
+For example, defining `plus` and `minus` operators for a `Point` class can simplify neighbor calculations.
 
 ```kotlin
-data class Coord(val x: Int, val y: Int) {
+data class Point(val x: Int, val y: Int) {
     fun move(dir: Direction) = this + dir.delta
-    operator fun plus(other: Coord) = Coord(x + other.x, y + other.y)
+    operator fun plus(other: Point) = Point(x + other.x, y + other.y)
 }
 
-enum class Direction(val delta: Coord) {
-    UP(Coord(0, -1)),
-    DOWN(Coord(0, 1)),
-    LEFT(Coord(-1, 0)),
-    RIGHT(Coord(1, 0))
+enum class Direction(val delta: Point) {
+    UP(Point(0, -1)),
+    DOWN(Point(0, 1)),
+    LEFT(Point(-1, 0)),
+    RIGHT(Point(1, 0))
 }
 
 // Example usage:
-val start = Coord(0, 3) // 'S' position
-val upNeighbor = start.move(Direction.DOWN) // Coord(1, 3))
+val start = Point(0, 3) // 'S' position
+val upNeighbor = start.move(Direction.DOWN) // Point(1, 3))
 ```
 
 Many puzzles in AOC involve moving around a grid.
@@ -208,15 +209,15 @@ Defining `get` and `contains` operators for a `Grid` class make grid access more
 ```kotlin 
 data class Grid<T>(val width: Int,
                    val height: Int,
-                   val tileMap: Map<Coord, T>
+                   val tileMap: Map<Point, T>
 ) {
-    operator fun get(coord: Coord): T? = tileMap[coord]
-    operator fun contains(coord: Coord): Boolean = tileMap.containsKey(coord)
+    operator fun get(coord: Point): T? = tileMap[coord]
+    operator fun contains(coord: Point): Boolean = tileMap.containsKey(coord)
     
     companion object {
         fun of(lines: List<String>): Grid<Char> {
-            val tiles: Map<Coord, Char> = lines.flatMapIndexed { y, line ->
-                line.mapIndexed { x, char -> Coord(x, y) to char }
+            val tiles: Map<Point, Char> = lines.flatMapIndexed { y, line ->
+                line.mapIndexed { x, char -> Point(x, y) to char }
             }.toMap()
 
             return Grid(lines[0].length, lines.size, tiles)
@@ -234,7 +235,7 @@ val gridLines = """
     """.trimIndent().lines()
 
 val grid = Grid.of(gridLines)
-val startCoord = Coord(0, 3)
+val startCoord = Point(0, 3)
 println(grid[startCoord]) // 'S'
 println(startCoord in grid) // true
 ```
