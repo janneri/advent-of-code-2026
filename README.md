@@ -9,6 +9,8 @@ Solutions with Kotlin.
 | [Day 1: Dusty Shed](https://adventofcode.com/2026/day/1) | [`Day01.kt`](src/main/kotlin/Day01.kt) | 14 | Frequency counting, sorting, and product aggregation |
 | [Day 2: Fulminating Farmland](https://adventofcode.com/2026/day/2) | [`Day02.kt`](src/main/kotlin/Day02.kt) | 37 | Circular waypoint distances and greedy rearrangement |
 | [Day 3: Foggy Forest](https://adventofcode.com/2026/day/3) | [`Day03.kt`](src/main/kotlin/Day03.kt) | 26 | Axis-aligned and rotated square detection |
+| [Day 4: Perilous Pier](https://adventofcode.com/2026/day/4) | [`Day04.kt`](src/main/kotlin/Day04.kt) | 24 | Barcode repair and periodic pattern matching |
+| [Day 5: Rhythmic Factory](https://adventofcode.com/2026/day/5) | [`Day05.kt`](src/main/kotlin/Day05.kt) | 52 | Button-command simulation and bounded state-space search |
 
 ## Blog TODO
 
