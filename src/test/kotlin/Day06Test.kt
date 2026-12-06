@@ -19,7 +19,12 @@ class Day06Test {
     @Test
     fun part2_test() {
         val result = Day06(readInput("Day06_test")).part2(
-            listOf(Point(11, 20), Point(10, 22), Point(12, 20)), "7"
+            mapOf(
+                "1" to Point(11, 20),
+                "2" to Point(10, 22),
+                "3" to Point(12, 20)
+            ),
+            "7"
         )
         assertEquals(Point(12, 22), result)
     }
@@ -27,7 +32,12 @@ class Day06Test {
     @Test
     fun part2_real() {
         val result = Day06(readInput("Day06")).part2(
-            listOf(Point(47, 30), Point(29,59), Point(56,35)), "2026"
+            mapOf(
+                "1" to Point(47, 30),
+                "2" to Point(29, 59),
+                "3" to Point(56, 35)
+            ),
+            "2026"
         )
         assertEquals(Point(44, 37), result)
     }
