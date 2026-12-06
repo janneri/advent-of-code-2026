@@ -11,6 +11,7 @@ Solutions with Kotlin.
 | [Day 3: Foggy Forest](https://adventofcode.com/2026/day/3) | [`Day03.kt`](src/main/kotlin/Day03.kt) | 26 | Axis-aligned and rotated square detection |
 | [Day 4: Perilous Pier](https://adventofcode.com/2026/day/4) | [`Day04.kt`](src/main/kotlin/Day04.kt) | 24 | Barcode repair and periodic pattern matching |
 | [Day 5: Rhythmic Factory](https://adventofcode.com/2026/day/5) | [`Day05.kt`](src/main/kotlin/Day05.kt) | 52 | Button-command simulation and bounded state-space search |
+| [Day 6: Grid of Lights](https://adventofcode.com/2026/day/6) | [`Day06.kt`](src/main/kotlin/Day06.kt) | 83 | Graph-center search, BFS distances, and grid-coordinate alignment |
 
 ## Blog TODO
 

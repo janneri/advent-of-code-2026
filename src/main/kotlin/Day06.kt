@@ -1,9 +1,7 @@
 import util.Point
 
-// See puzzle in https://adventofcode.com/2026/day/6
-
+@OptIn(ExperimentalStdlibApi::class)
 class Day06(val inputLines: List<String>) {
-    @OptIn(ExperimentalStdlibApi::class)
     private val graph: Map<String, MutableSet<String>> = buildMap {
         inputLines.forEach { line ->
             val (from, to) = line.split("-")
