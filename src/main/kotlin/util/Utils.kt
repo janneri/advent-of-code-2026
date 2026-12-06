@@ -228,6 +228,40 @@ fun drawGrid(coords: Set<Point>, tileSymbolAt: (Point) -> Char) {
     }
 }
 
+fun <T : Any> Map<T, Set<T>>.printGraphviz(directed: Boolean) {
+    val nodes = (keys + values.flatten()).distinct().sortedBy { it.toString() }
+    val indexByNode = nodes.withIndex().associate { (index, node) -> node to index }
+    val edges = mutableSetOf<Pair<Int, Int>>()
+
+    forEach { (node, neighbors) ->
+        val nodeIndex = indexByNode.getValue(node)
+        neighbors.forEach { neighbor ->
+            val neighborIndex = indexByNode.getValue(neighbor)
+            edges.add(
+                if (directed) {
+                    nodeIndex to neighborIndex
+                } else {
+                    minOf(nodeIndex, neighborIndex) to maxOf(nodeIndex, neighborIndex)
+                }
+            )
+        }
+    }
+
+    println(if (directed) "digraph G {" else "graph G {")
+    nodes.forEachIndexed { index, node ->
+        println("  n$index [label=\"${node.toString().escapeGraphvizLabel()}\"];")
+    }
+    edges.sortedWith(compareBy<Pair<Int, Int>> { it.first }.thenBy { it.second })
+        .forEach { (from, to) -> println("  n$from ${if (directed) "->" else "--"} n$to;") }
+    println("}")
+}
+
+private fun String.escapeGraphvizLabel(): String =
+    replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+
 data class Grid<T>(val width: Int,
                    val height: Int,
                    val tileMap: Map<Point, T>
