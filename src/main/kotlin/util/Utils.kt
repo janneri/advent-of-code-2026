@@ -160,6 +160,9 @@ data class Point(val x: Int, val y: Int): Comparable<Point> {
     operator fun minus(other: Point): Point =
         Point(x - other.x, y - other.y)
 
+    operator fun div(divisor: Int): Point =
+        Point(x / divisor, y / divisor)
+
     fun moveCollect(direction: Direction, amount: Int = 1): List<Point> =
         (0 .. amount).map { steps ->
             this.move(direction, steps)

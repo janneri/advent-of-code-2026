@@ -12,95 +12,97 @@ class Day07(inputLines: List<String>) {
     data class IsFrom(val p: Point, val fromName: String) : Instruction
     data class IsBetween(val item1Name: String, val item2Name: String) : Instruction
 
-    private val items = inputLines.map { line ->
-        val parts = line.split(" is ", limit = 2)
-        val name = parts[0]
-        val instructionText = parts[1]
-        val ints = parseInts(instructionText)
+    private val items = inputLines.map(::parseItem)
+    private val itemMap = items.associateBy { it.name }
+
+    private fun parseItem(line: String): Item {
+        val (name, instructionText) = line.split(" is ", limit = 2)
         val instruction = when {
-            instructionText.contains("at") -> IsAt(Point(ints[0], ints[1]))
-            instructionText.contains("from") ->
-                IsFrom(Point(ints[0], ints[1]), instructionText.substringAfter("from").trim())
-            instructionText.contains("between") -> {
-                instructionText.substringAfter("between").split(" and ").let { (i1, i2) ->
-                    IsBetween(i1.trim(), i2.trim())
-                }
+            instructionText.startsWith("at ") -> {
+                val (x, y) = parseInts(instructionText)
+                IsAt(Point(x, y))
+            }
+            " from " in instructionText -> {
+                val (x, y) = parseInts(instructionText)
+                IsFrom(Point(x, y), instructionText.substringAfter(" from ").trim())
+            }
+            instructionText.startsWith("between ") -> {
+                val (item1, item2) = instructionText.substringAfter("between ").split(" and ", limit = 2)
+                IsBetween(item1, item2)
             }
             else -> throw IllegalArgumentException("Unknown instruction: $line")
         }
-        Item(name, instruction)
+        return Item(name, instruction)
     }
-    private val itemMap = items.associateBy { it.name }
 
-    private fun findLocation(item: Item): Point {
-        return when (item.instruction) {
-            is IsAt -> item.instruction.p
-            is IsFrom -> {
-                val location = findLocation(itemMap.getValue(item.instruction.fromName))
-                item.instruction.p + location
-            }
-
+    private fun findLocation(item: Item): Point =
+        when (val instruction = item.instruction) {
+            is IsAt -> instruction.p
+            is IsFrom -> instruction.p + findLocation(itemMap.getValue(instruction.fromName))
             is IsBetween -> {
-                val i1Pos = findLocation(itemMap.getValue(item.instruction.item1Name))
-                val i2Pos = findLocation(itemMap.getValue(item.instruction.item2Name))
-                Point((i1Pos.x + i2Pos.x) / 2, (i1Pos.y + i2Pos.y) / 2)
+                val item1 = findLocation(itemMap.getValue(instruction.item1Name))
+                val item2 = findLocation(itemMap.getValue(instruction.item2Name))
+                (item1 + item2) / 2
             }
         }
-    }
 
     fun part1(): Point = findLocation(itemMap.getValue("SHOVEL"))
 
-    fun part2(): Point {
-        return Context().use { ctx ->
-            val solver = ctx.mkSolver()
-            val vars = mutableMapOf<String, Pair<RealExpr, RealExpr>>()
-            val two = ctx.mkReal(2)
+    fun part2(): Point = Context().use { ctx ->
+        val solver = ctx.mkSolver()
+        val variables = mutableMapOf<String, Pair<RealExpr, RealExpr>>()
+        val two = ctx.mkReal(2)
 
-            fun point(name: String) = vars.getOrPut(name) {
-                ctx.mkRealConst("${name}_x") to ctx.mkRealConst("${name}_y")
-            }
+        fun point(name: String) = variables.getOrPut(name) {
+            ctx.mkRealConst("${name}_x") to ctx.mkRealConst("${name}_y")
+        }
 
-            for ((name, instruction) in items) {
-                when (instruction) {
-                    is IsAt -> {
-                        // name is fixed at an absolute coordinate: (x, y) = (p.x, p.y)
-                        val (x, y) = point(name)
-                        solver.add(ctx.mkEq(x, ctx.mkReal(instruction.p.x)))
-                        solver.add(ctx.mkEq(y, ctx.mkReal(instruction.p.y)))
-                    }
+        for ((name, instruction) in items) {
+            when (instruction) {
+                is IsAt -> {
+                    // name is fixed at an absolute coordinate: (x, y) = (p.x, p.y)
+                    val (x, y) = point(name)
+                    solver.add(
+                        ctx.mkEq(x, ctx.mkReal(instruction.p.x)),
+                        ctx.mkEq(y, ctx.mkReal(instruction.p.y)),
+                    )
+                }
 
-                    is IsFrom -> {
-                        // name sits at an offset p from fromName: (ax, ay) = (bx, by) + (p.x, p.y)
-                        val (ax, ay) = point(name)
-                        val (bx, by) = point(instruction.fromName)
-                        solver.add(ctx.mkEq(ax, ctx.mkAdd(bx, ctx.mkReal(instruction.p.x))))
-                        solver.add(ctx.mkEq(ay, ctx.mkAdd(by, ctx.mkReal(instruction.p.y))))
-                    }
+                is IsFrom -> {
+                    // name sits at an offset p from fromName: (ax, ay) = (bx, by) + (p.x, p.y)
+                    val (ax, ay) = point(name)
+                    val (bx, by) = point(instruction.fromName)
+                    solver.add(
+                        ctx.mkEq(ax, ctx.mkAdd(bx, ctx.mkReal(instruction.p.x))),
+                        ctx.mkEq(ay, ctx.mkAdd(by, ctx.mkReal(instruction.p.y))),
+                    )
+                }
 
-                    is IsBetween -> {
-                        // name is the midpoint of i1 and i2
-                        // PointC = (PointA + PointB) / 2
-                        // 2*(cx, cy) = (ax, ay) + (bx, by)
-                        val (cx, cy) = point(name)
-                        val (ax, ay) = point(instruction.item1Name)
-                        val (bx, by) = point(instruction.item2Name)
-                        solver.add(ctx.mkEq(ctx.mkMul(cx, two), ctx.mkAdd(ax, bx)))
-                        solver.add(ctx.mkEq(ctx.mkMul(cy, two), ctx.mkAdd(ay, by)))
-                    }
+                is IsBetween -> {
+                    // name is the midpoint of i1 and i2
+                    // PointC = (PointA + PointB) / 2
+                    // 2*(cx, cy) = (ax, ay) + (bx, by)
+                    val (cx, cy) = point(name)
+                    val (ax, ay) = point(instruction.item1Name)
+                    val (bx, by) = point(instruction.item2Name)
+                    solver.add(
+                        ctx.mkEq(ctx.mkMul(cx, two), ctx.mkAdd(ax, bx)),
+                        ctx.mkEq(ctx.mkMul(cy, two), ctx.mkAdd(ay, by)),
+                    )
                 }
             }
-
-            val status = solver.check()
-            check(status == Status.SATISFIABLE) {
-                "Z3 could not find a solution: $status"
-            }
-
-            val model = solver.model
-            val (x, y) = point("X")
-            // evaluate the model's real-valued solution for X; Z3 reals come back as RatNum (numerator/denominator)
-            val xr = model.eval(x, true) as RatNum
-            val yr = model.eval(y, true) as RatNum
-            Point(xr.numerator.int, yr.numerator.int)
         }
+
+        val status = solver.check()
+        check(status == Status.SATISFIABLE) {
+            "Z3 could not find a solution: $status"
+        }
+
+        val model = solver.model
+        val (x, y) = point("X")
+        // Evaluate the model's real-valued solution for X; Z3 reals come back as RatNum (numerator/denominator)
+        val xr = model.eval(x, true) as RatNum
+        val yr = model.eval(y, true) as RatNum
+        Point(xr.numerator.int, yr.numerator.int)
     }
 }
