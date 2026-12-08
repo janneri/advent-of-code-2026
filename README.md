@@ -13,12 +13,11 @@ Solutions with Kotlin.
 | [Day 5: Rhythmic Factory](https://adventofcode.com/2026/day/5) | [`Day05.kt`](src/main/kotlin/Day05.kt) | 52 | Button-command simulation and bounded state-space search |
 | [Day 6: Grid of Lights](https://adventofcode.com/2026/day/6) | [`Day06.kt`](src/main/kotlin/Day06.kt) | 83 | Graph-center search, BFS distances, and grid-coordinate alignment |
 | [Day 7: Lava Flows](https://adventofcode.com/2026/day/7) | [`Day07.kt`](src/main/kotlin/Day07.kt) | 90 | Recursive coordinate resolution and Z3 constraint solving |
+| [Day 8: Word Pass](https://adventofcode.com/2026/day/8) | [`Day08.kt`](src/main/kotlin/Day08.kt) | 42 | Triangular growth and backward character lookup |
 
-## Blog TODO
+## Blog 2026 - days
 
-These are my notes from last year. I'll update the blog with new tips and idioms as I solve the 2026 puzzles.
-
-### What is new in Kotlin this year?
+### Day 0: What's new in Kotlin?
 
 Kotlin 2.4 adds a few features that can help with common puzzle tasks. See the [official Kotlin 2.4 release notes](https://kotlinlang.org/docs/whatsnew24.html) for the full list.
 
@@ -37,6 +36,62 @@ Kotlin 2.4 adds a few features that can help with common puzzle tasks. See the [
   ```
 
 - **Map fallback variants** ([experimental](https://kotlinlang.org/docs/whatsnew24.html#new-map-fallback-functions-to-distinguish-null-values-and-missing-keys)): `getOrPutIfMissing()` distinguishes an absent key from a key explicitly mapped to `null`, which can help with nullable memoization caches. These APIs require `@OptIn(ExperimentalStdlibApi::class)`.
+
+### Day 8: Word Pass - finding characters without building the whole string
+
+The task is to grow a seed string like this:
+```
+Start: abcde
+Step 1: copy reversed "a"  -> abcdea
+Step 2: copy reversed "bc" -> abcdeacb
+Step 3: copy reversed "cde" -> abcdeacbedc
+```
+
+The result is a substring of the final string from a given starting index. 
+Part 1 is easy: the string is small enough to build in memory. 
+I just built the string and then took the requested characters.
+
+Part 2 was tricky, because you have to add 100000000000000 to the password start. Building the string is impossible.
+
+I first tried to find a cycle in the string growth, but that was a dead end. The string grows on every step, so there is no repeating cycle.
+
+Then I checked Reddit for tips. The solution is to trace each requested character's index backwards through the steps that created it.
+
+On step N, the algorithm copies N characters, so each step adds N characters. After step N, the total length is:
+```
+L(N) = seed.length + 1 + 2 + ... + N
+     = seed.length + N * (N + 1) / 2
+```
+
+You need the block start index for each step, which is `L(step - 1)`.
+
+After step `n`, the string has grown by `1 + 2 + ... + n` characters. If the seed length is `S`, the total length is:
+
+```text
+L(n) = S + n * (n + 1) / 2
+```
+
+Step `n` copies the old string's zero-based indices `n - 1` to ` (n - 1) + (n - 1) = 2n - 2`, then appends those characters in reverse order. 
+The appended block begins at index `L(n - 1)`. For a requested index `i` in that block:
+
+```text
+offset      = i - L(n - 1)
+sourceIndex = 2n - 2 - offset
+```
+
+If `sourceIndex` is itself in an appended block, apply the same mapping again. Once the index is within the seed, the answer is simply that seed character.
+
+For example, use the seed `abcde`:
+
+1. Step 1 copies `a` and appends it, so the string becomes `abcdea` and has length 6.
+2. Step 2 copies `bc` from indices 1 and 2, reverses it to `cb`, and appends it at indices 6 and 7. The string is now `abcdeacb`.
+3. To find the character at index 7:
+   - Step 2 created it, and its appended block starts at index 6.
+   - Its offset in the block is `7 - 6 = 1`.
+   - Mapping back gives `sourceIndex = 2 * 2 - 2 - 1 = 1`.
+   - Index 1 in the seed is `b`, so the character at index 7 is `b`.
+
+## Kotlin tips for AoC
 
 ### Mod vs Rem in Kotlin
 
@@ -246,5 +301,4 @@ println(startCoord in grid) // true
 
 ### Summary
 
-These are just the tips and idioms I've found useful while solving the Advent of Code 2025 puzzles in Kotlin.
-Happy coding!
+These are tips and idioms that can be useful across Advent of Code puzzles.
