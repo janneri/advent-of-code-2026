@@ -17,7 +17,7 @@ class Day09Test {
             ......
             ...#..
         """.trimIndent().lines()).part1()
-        assertEquals(1, result)
+        assertEquals(290521L, result)
     }
 
     @Test
@@ -27,7 +27,7 @@ class Day09Test {
             |#|
             L-J
         """.trimIndent().lines()).part1()
-        assertEquals(50104, result)
+        assertEquals(50104L, result)
     }
 
     @Test
@@ -44,13 +44,13 @@ class Day09Test {
             ..||..-.-.
             ..........
         """.trimIndent().lines()).part1()
-        assertEquals(1853455, result)
+        assertEquals(1853455L, result)
     }
 
     @Test
     fun part1_real() {
         val result = Day09(readInput("Day09")).part1()
-        assertEquals(2, result)
+        assertEquals(8068587192L, result)
     }
     
     @Test

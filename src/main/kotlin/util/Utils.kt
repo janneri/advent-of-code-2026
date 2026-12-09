@@ -272,6 +272,11 @@ data class Grid<T>(val width: Int,
     operator fun get(coord: Point): T? = tileMap[coord]
     operator fun contains(coord: Point): Boolean = tileMap.containsKey(coord)
 
+    fun neighbor(coord: Point, direction: Direction): T? {
+        val neighborCoord = coord.move(direction)
+        return if (neighborCoord in this) tileMap[neighborCoord] else null
+    }
+
     fun lastY(): Int = height - 1
     fun centerCoord() = Point(width / 2, height / 2)
     fun coords(): Set<Point> = tileMap.keys
