@@ -14,7 +14,7 @@ class Day10Test {
     @Test
     fun part1_real() {
         val result = Day10(readInputText("Day10")).part1()
-        assertEquals(48384u, result)
+        assertEquals(32281804800u, result)
     }
     
     @Test

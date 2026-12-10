@@ -15,6 +15,7 @@ Solutions with Kotlin.
 | [Day 7: Lava Flows](https://adventofcode.com/2026/day/7) | [`Day07.kt`](src/main/kotlin/Day07.kt) | 90 | Recursive coordinate resolution and Z3 constraint solving |
 | [Day 8: Word Pass](https://adventofcode.com/2026/day/8) | [`Day08.kt`](src/main/kotlin/Day08.kt) | 42 | Triangular growth and backward character lookup |
 | [Day 9: Damaged Traces](https://adventofcode.com/2026/day/9) | [`Day09.kt`](src/main/kotlin/Day09.kt) | 232 | Grid constraint propagation and single-loop pruning |
+| [Day 10: Icy Expanse](https://adventofcode.com/2026/day/10) | [`Day10.kt`](src/main/kotlin/Day10.kt) | 158 | BFS distances, memoized assignment, and A* search |
 
 ## Blog 2026 - days
 
