@@ -16,8 +16,8 @@ enum class InputType { GRID, TEXT, SECTIONS, LINES }
 
 object AdventOfCodeTemplateUtil {
     private const val YEAR = 2026
-    private const val DAYNUM = 9
-    private val inputType = InputType.GRID
+    private const val DAYNUM = 10
+    private val inputType = InputType.SECTIONS
     private const val SRC_DIR = "src/main/kotlin" // DayN.kt is created to this directory
     private const val TEST_DIR = "src/test/kotlin" // DayNTest.kt is created to this directory
     private val testResourcesDir = Path.of("src", "test", "kotlin", "resources") // Input is downloaded here
