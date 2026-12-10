@@ -14,6 +14,7 @@ Solutions with Kotlin.
 | [Day 6: Grid of Lights](https://adventofcode.com/2026/day/6) | [`Day06.kt`](src/main/kotlin/Day06.kt) | 83 | Graph-center search, BFS distances, and grid-coordinate alignment |
 | [Day 7: Lava Flows](https://adventofcode.com/2026/day/7) | [`Day07.kt`](src/main/kotlin/Day07.kt) | 90 | Recursive coordinate resolution and Z3 constraint solving |
 | [Day 8: Word Pass](https://adventofcode.com/2026/day/8) | [`Day08.kt`](src/main/kotlin/Day08.kt) | 42 | Triangular growth and backward character lookup |
+| [Day 9: Damaged Traces](https://adventofcode.com/2026/day/9) | [`Day09.kt`](src/main/kotlin/Day09.kt) | 232 | Grid constraint propagation and single-loop pruning |
 
 ## Blog 2026 - days
 
@@ -36,6 +37,12 @@ Kotlin 2.4 adds a few features that can help with common puzzle tasks. See the [
   ```
 
 - **Map fallback variants** ([experimental](https://kotlinlang.org/docs/whatsnew24.html#new-map-fallback-functions-to-distinguish-null-values-and-missing-keys)): `getOrPutIfMissing()` distinguishes an absent key from a key explicitly mapped to `null`, which can help with nullable memoization caches. These APIs require `@OptIn(ExperimentalStdlibApi::class)`.
+
+### Day 9: Repairing damaged traces
+
+Each cell tracks which directions it could connect to. Known traces fix their directions immediately, while damaged cells are resolved by repeatedly applying two rules: two active connections force the other directions inactive, and two inactive connections force the remaining directions active.
+
+Part 2 also requires every trace to belong to one closed loop. When a forced path could close into a smaller loop, the closing connection is rejected so the remaining traces can still join the loop. The solver repeats these deductions until the grid stops changing, then verifies that every trace is resolved and that the loop contains them all.
 
 ### Day 8: Word Pass - finding characters without building the whole string
 

@@ -1,5 +1,3 @@
-import Day09.ConnectionState.ACTIVE
-import Day09.ConnectionState.INACTIVE
 import util.Direction
 import util.Direction.*
 import util.drawGrid
@@ -8,38 +6,9 @@ import util.Point
 
 
 class Day09(inputLines: List<String>) {
-    private val grid = Grid.of(inputLines)
-    private val connections = ConnectionGrid(grid)
+    private val board = ConnectionGrid(inputLines)
 
-    enum class ConnectionState { UNKNOWN, ACTIVE, INACTIVE }
-
-    class ConnectionGrid(private val grid: Grid<Char>) {
-        // Initialize to Unknown and Inactive:
-        private val states: MutableMap<Point, MutableMap<Direction, ConnectionState>> =
-            grid.coords().filter { grid[it] != '#' }.associateWith { coord ->
-                Direction.entries.associateWith { dir ->
-                    val neighbor = grid.neighbor(coord, dir)
-                    if (neighbor == null || neighbor == '#') INACTIVE else ConnectionState.UNKNOWN
-                }.toMutableMap()
-            }.toMutableMap()
-
-        fun stateOf(coord: Point, direction: Direction): ConnectionState =
-            states[coord]?.get(direction) ?: INACTIVE
-
-        // Returns true if the state actually changed. Keeps the neighbor's mirrored
-        // connection (the opposite direction) in sync, since a connection is shared by both cells.
-        fun setState(coord: Point, direction: Direction, state: ConnectionState): Boolean {
-            if (stateOf(coord, direction) == state) return false
-            states[coord]?.put(direction, state)
-            states[coord.move(direction)]?.put(direction.turnOpposite(), state)
-            return true
-        }
-
-        fun directionsWithState(coord: Point, state: ConnectionState): List<Direction> =
-            Direction.entries.filter { stateOf(coord, it) == state }
-    }
-
-    private val microsecondsPerTrace: Map<Char, Int> = mapOf(
+    private val microsecondsPerTrace = mapOf(
         '|' to 2,
         '-' to 3,
         'F' to 5,
@@ -48,83 +17,216 @@ class Day09(inputLines: List<String>) {
         'J' to 13
     )
 
-    private val candidateDirs = mapOf(
-        '|' to setOf(UP, DOWN),
-        '-' to setOf(LEFT, RIGHT),
-        'F' to setOf(DOWN, RIGHT),
-        '7' to setOf(DOWN, LEFT),
-        'L' to setOf(UP, RIGHT),
-        'J' to setOf(UP, LEFT)
-    )
-
     fun part1(): Long {
-        var pass = 0
-        var changed: Boolean
-        do {
-            changed = tryResolveEachCell()
-            if (changed) {
-                pass++
-                println("After resolution pass $pass:")
-                printConnectionGrid()
-            }
-        } while (changed)
-        return grid.coords().sumOf { coord ->
-            val shape = shapeAt(coord) ?: return@sumOf 0L
+        board.resolve()
+        return printTime(board.resolvedTraces())
+    }
+
+    fun part2(): Long =
+        printTime(board.solveSingleLoop().asSequence())
+
+    private fun printTime(traces: Sequence<Pair<Point, Char>>): Long =
+        traces.sumOf { (coord, shape) ->
             val basePrintTime = microsecondsPerTrace[shape] ?: return@sumOf 0L
-            val positionFactor = 1L + coord.y + 1000L * coord.x
-            basePrintTime * positionFactor
+            basePrintTime * (1L + coord.y + 1000L * coord.x)
         }
-    }
 
-    private fun printConnectionGrid() {
-        drawGrid(grid.coords()) { coord ->
-            shapeAt(coord) ?: grid[coord] ?: error("Missing grid cell at $coord")
+    class ConnectionGrid(inputLines: List<String>) {
+        enum class ConnectionState { UNKNOWN, ACTIVE, INACTIVE }
+
+        private data class PathEnd(val cell: Point, val length: Int)
+
+        private val grid = Grid.of(inputLines)
+        private val candidateDirs = mapOf(
+            '|' to setOf(UP, DOWN),
+            '-' to setOf(LEFT, RIGHT),
+            'F' to setOf(DOWN, RIGHT),
+            '7' to setOf(DOWN, LEFT),
+            'L' to setOf(UP, RIGHT),
+            'J' to setOf(UP, LEFT)
+        )
+
+        fun solveSingleLoop(): List<Pair<Point, Char>> {
+            val traceCount = grid.coords().count { grid[it] != '#' }
+            resolveToFixpoint(traceCount)
+
+            val traces = resolvedTraces().toList()
+            check(traces.size == traceCount) {
+                "Could only resolve ${traces.size} of $traceCount traces"
+            }
+            check(traces.isNotEmpty() && loopLength(traces.toMap(), traces.first().first) == traceCount) {
+                "Resolved traces do not form one loop"
+            }
+            return traces
         }
-    }
 
-    private fun shapeFor(activeDirs: Set<Direction>): Char =
-        candidateDirs.entries.firstOrNull { it.value == activeDirs }?.key ?: '?'
-
-    private fun shapeAt(coord: Point): Char? {
-        val cell = grid[coord] ?: error("Missing grid cell at $coord")
-        if (cell == '#') return null
-        if (cell != '.') return cell
-
-        val activeDirs = connections.directionsWithState(coord, ACTIVE).toSet()
-        return shapeFor(activeDirs).takeIf { it != '?' }
-    }
-
-    private fun tryResolveEachCell(): Boolean {
-        var changed = false
-        grid.coords()
-            .filter { grid[it] != '#' }
-            .forEach { coord ->
-                val cell = grid[coord]
-                val dirs = candidateDirs[cell]
-                if (dirs != null) {
-                    // A known trace shape: its connections are fixed by its symbol.
-                    val activeDirs = dirs
-                    val inactiveDirs = Direction.entries - activeDirs
-                    activeDirs.forEach { if (connections.setState(coord, it, ACTIVE)) changed = true }
-                    inactiveDirs.forEach { if (connections.setState(coord, it, INACTIVE)) changed = true }
-                } else {
-                    // A damaged trace ('.'): deduce its shape from what's already known.
-                    val activeDirs = connections.directionsWithState(coord, ACTIVE)
-                    val inactiveDirs = connections.directionsWithState(coord, INACTIVE)
-                    val undecidedDirs = Direction.entries - activeDirs.toSet() - inactiveDirs.toSet()
-                    if (activeDirs.size == 2 && undecidedDirs.isNotEmpty()) {
-                        // This cell is resolved; the remaining directions are forced-inactive.
-                        undecidedDirs.forEach { if (connections.setState(coord, it, INACTIVE)) changed = true }
-                    } else if (inactiveDirs.size == 2 && undecidedDirs.isNotEmpty()) {
-                        // The remaining (possibly "unknown") directions must both be active.
-                        undecidedDirs.forEach { if (connections.setState(coord, it, ACTIVE)) changed = true }
+        // Edges at the board edge or beside an obstruction are impossible.
+        private val states: MutableMap<Point, MutableMap<Direction, ConnectionState>> =
+            grid.coords().filter { grid[it] != '#' }.associateWith { coord ->
+                Direction.entries.associateWith { dir ->
+                    val neighbor = grid.neighbor(coord, dir)
+                    if (neighbor == null || neighbor == '#') {
+                        ConnectionState.INACTIVE
+                    } else {
+                        ConnectionState.UNKNOWN
                     }
+                }.toMutableMap()
+            }.toMutableMap()
+
+        fun resolve() {
+            resolveToFixpoint()
+        }
+
+        private fun resolveToFixpoint(traceCount: Int? = null) {
+            var pass = 0
+            var changed: Boolean
+            do {
+                changed = tryResolveEachCell()
+                if (traceCount != null && rejectShortLoops(traceCount)) changed = true
+                if (changed) {
+                    pass++
+                    println("After resolution pass $pass:")
+                    printConnectionGrid()
+                }
+            } while (changed)
+        }
+
+        fun resolvedTraces(): Sequence<Pair<Point, Char>> =
+            grid.coords().asSequence().mapNotNull { coord ->
+                shapeAt(coord)?.let { coord to it }
+            }
+
+        private fun stateOf(coord: Point, direction: Direction): ConnectionState =
+            states[coord]?.get(direction) ?: ConnectionState.INACTIVE
+
+        // Keeps the neighbor's mirrored connection in sync.
+        private fun setState(coord: Point, direction: Direction, state: ConnectionState): Boolean {
+            if (stateOf(coord, direction) == state) return false
+            states[coord]?.put(direction, state)
+            states[coord.move(direction)]?.put(direction.turnOpposite(), state)
+            return true
+        }
+
+        private fun directionsWithState(coord: Point, state: ConnectionState): List<Direction> =
+            Direction.entries.filter { stateOf(coord, it) == state }
+
+        private fun printConnectionGrid() {
+            drawGrid(grid.coords()) { coord ->
+                shapeAt(coord) ?: grid[coord] ?: error("Missing grid cell at $coord")
+            }
+        }
+
+        private fun shapeFor(activeDirs: Set<Direction>): Char =
+            candidateDirs.entries.firstOrNull { it.value == activeDirs }?.key ?: '?'
+
+        private fun shapeAt(coord: Point): Char? {
+            val cell = grid[coord] ?: error("Missing grid cell at $coord")
+            if (cell == '#') return null
+            if (cell != '.') return cell
+
+            val activeDirs = directionsWithState(coord, ConnectionState.ACTIVE).toSet()
+            return shapeFor(activeDirs).takeIf { it != '?' }
+        }
+
+        private fun loopLength(shapes: Map<Point, Char>, start: Point): Int {
+            var cell = start
+            var incoming: Direction? = null
+            var length = 0
+
+            while (true) {
+                val directions = candidateDirs[shapes[cell]] ?: return 0
+                val backDirection = incoming?.turnOpposite()
+                if (backDirection != null && backDirection !in directions) return 0
+                val outgoing = if (backDirection == null) {
+                    directions.first()
+                } else {
+                    directions.first { it != backDirection }
+                }
+                val next = cell.move(outgoing)
+                length++
+                if (next == start) return length
+                if (next !in shapes || length >= shapes.size) return 0
+                cell = next
+                incoming = outgoing
+            }
+        }
+
+        // If closing a forced path would leave other traces out of the loop, that edge is impossible.
+        private fun rejectShortLoops(traceCount: Int): Boolean {
+            var changed = false
+            for (start in grid.findCoords('.')) {
+                val active = directionsWithState(start, ConnectionState.ACTIVE)
+                val unknown = directionsWithState(start, ConnectionState.UNKNOWN)
+                if (active.size != 1 || active.size + unknown.size <= 2) continue
+
+                val end = traceEnd(start, active.single()) ?: continue
+                val closingDirection = Direction.entries.firstOrNull {
+                    end.cell.move(it) == start
+                } ?: continue
+                if (end.length >= traceCount ||
+                    stateOf(end.cell, closingDirection) != ConnectionState.UNKNOWN
+                ) {
+                    continue
+                }
+                if (setState(end.cell, closingDirection, ConnectionState.INACTIVE)) changed = true
+            }
+            return changed
+        }
+
+        // Follow active edges through resolved cells until the path reaches another damaged tile.
+        private fun traceEnd(start: Point, firstDirection: Direction): PathEnd? {
+            var cell = start
+            var direction = firstDirection
+            var length = 1
+            val seen = mutableSetOf(start)
+
+            while (true) {
+                val next = cell.move(direction)
+                if (grid[next] == null || grid[next] == '#' || !seen.add(next)) return null
+                length++
+
+                val active = directionsWithState(next, ConnectionState.ACTIVE)
+                val backDirection = direction.turnOpposite()
+                if (backDirection !in active) return null
+                if (active.size == 1) {
+                    return if (grid[next] == '.') PathEnd(next, length) else null
+                }
+                if (active.size != 2) return null
+
+                direction = active.single { it != backDirection }
+                cell = next
+            }
+        }
+
+        private fun tryResolveEachCell(): Boolean {
+            var changed = false
+            grid.coords().filter { grid[it] != '#' }.forEach { coord ->
+                val dirs = candidateDirs[grid[coord]]
+                if (dirs != null) {
+                    if (applyState(coord, dirs, ConnectionState.ACTIVE)) changed = true
+                    if (applyState(coord, Direction.entries - dirs, ConnectionState.INACTIVE)) changed = true
+                } else {
+                    val active = directionsWithState(coord, ConnectionState.ACTIVE)
+                    val inactive = directionsWithState(coord, ConnectionState.INACTIVE)
+                    val undecided = Direction.entries - active.toSet() - inactive.toSet()
+                    // Two active edges, or two inactive edges, force the remaining directions.
+                    val forcedState = when {
+                        active.size == 2 -> ConnectionState.INACTIVE
+                        inactive.size == 2 -> ConnectionState.ACTIVE
+                        else -> null
+                    }
+                    if (forcedState != null && applyState(coord, undecided, forcedState)) changed = true
                 }
             }
-        return changed
-    }
+            return changed
+        }
 
-    fun part2(): Int {
-        return 0
+        private fun applyState(
+            coord: Point,
+            directions: Iterable<Direction>,
+            state: ConnectionState
+        ): Boolean = directions.fold(false) { changed, direction ->
+            setState(coord, direction, state) || changed
+        }
     }
 }

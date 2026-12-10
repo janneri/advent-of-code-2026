@@ -1,8 +1,6 @@
 import util.readInput
-import util.readInputText
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class Day09Test {
 
@@ -54,14 +52,38 @@ class Day09Test {
     }
     
     @Test
-    fun part2_test() {
-        val result = Day09(readInput("Day09_test")).part2()
-        assertEquals(2, result)
+    fun part2_test0() {
+        val result = Day09("""
+            ...#..
+            ......
+            F...F.
+            L..7..
+            ......
+            ...#..
+        """.trimIndent().lines()).part2()
+        assertEquals(662985L, result)
+    }
+
+    @Test
+    fun part2_test1() {
+        val result = Day09("""
+            ..........
+            .|.F..|...
+            ..|....-..
+            ...L.F-..J
+            L...#...-.
+            .....-...|
+            ..7#L..|..
+            |.........
+            ..||..-.-.
+            ..........
+        """.trimIndent().lines()).part2()
+        assertEquals(2663193L, result)
     }
 
     @Test
     fun part2_real() {
         val result = Day09(readInput("Day09")).part2()
-        assertEquals(2, result)
+        assertEquals(8723706570L, result)
     }
 }
