@@ -46,6 +46,12 @@ Each cell tracks which directions it could connect to. Known traces fix their di
 
 Part 2 also requires every trace to belong to one closed loop. When a forced path could close into a smaller loop, the closing connection is rejected so the remaining traces can still join the loop. The solver repeats these deductions until the grid stops changing, then verifies that every trace is resolved and that the loop contains them all.
 
+### Day 10: Getting robots to shelters
+
+For Part 1, robots move independently, but each shelter can only be used once. A BFS from each robot finds its shortest distance to every reachable shelter. A memoized assignment search then chooses distinct shelters to minimize the total distance; assigning each robot to its nearest shelter independently can produce conflicts or a non-minimal result.
+
+Part 2 broadcasts the same direction to every robot, so their movements must be searched together. The search state contains all robot positions, sorted to treat robots as interchangeable. A* prioritizes states by steps taken plus a lower bound: the greatest distance from any robot to its nearest shelter. Since one instruction moves a robot by at most one tile, this is a valid lower bound. `bestDistance` records the fewest steps found for each state so routes that do not improve it are not queued again.
+
 ### Day 8: Word Pass - finding characters without building the whole string
 
 The task is to grow a seed string like this:

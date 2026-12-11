@@ -4,8 +4,6 @@ import util.Point
 import util.parseSections
 import java.util.PriorityQueue
 
-// See puzzle in https://adventofcode.com/2026/day/10
-
 class Day10(input: String) {
     private val inputSections = parseSections(input)
     private val grids = inputSections.map { Grid.of(it) }
@@ -60,14 +58,13 @@ class Day10(input: String) {
             var minimumDistance = ULong.MAX_VALUE
             val robot = remainingRobots.first()
             for (shelter in availableShelters) {
-                val distance = distances.getValue(robot)[shelter]
+                val distance = distances[robot]?.get(shelter)
                     ?: continue // unreachable shelter for this robot
 
                 val remainingDistance = minimumRemainingDistance(
                     remainingRobots.drop(1),
                     availableShelters - shelter
                 )
-                if (remainingDistance == ULong.MAX_VALUE) continue
 
                 minimumDistance = minOf(minimumDistance, distance.toULong() + remainingDistance)
             }
@@ -85,7 +82,6 @@ class Day10(input: String) {
         val robots = grid.coords().filter { grid[it] == '@' }.sorted()
         val shelters = grid.coords().filter { grid[it] == 'S' }.sorted()
 
-        // Sorted positions give interchangeable robots a single canonical state.
         data class State(val robotPositions: List<Point>)
 
         val start = State(robots)
@@ -109,8 +105,7 @@ class Day10(input: String) {
             }
         }
 
-        // Each instruction moves a robot by at most one tile, so the farthest robot's
-        // distance to a shelter is a lower bound on the remaining instructions.
+        // How far away is the farthest robot from a shelter?
         fun heuristic(state: State): Int {
             var farthest = 0
             for (position in state.robotPositions) {
@@ -121,14 +116,13 @@ class Day10(input: String) {
         }
 
         data class SearchNode(val state: State, val steps: Int, val estimate: Int)
-        // A* orders states by steps taken plus the heuristic; retain only the cheapest revisit.
+
         val queue = PriorityQueue(compareBy<SearchNode> { it.estimate }.thenBy { it.steps })
         val bestDistance = hashMapOf(start to 0)
         queue.add(SearchNode(start, 0, heuristic(start)))
 
         while (queue.isNotEmpty()) {
             val (state, steps) = queue.remove()
-            if (bestDistance[state] != steps) continue
             if (state == goal) return steps
 
             val positions = state.robotPositions
@@ -138,8 +132,6 @@ class Day10(input: String) {
                     val neighbor = position.move(direction)
                     if (neighbor in grid && grid[neighbor] != '#') neighbor else position
                 }.sorted()
-                // Collided robots can never separate again, so this state cannot reach the goal.
-                if (nextPositions.indices.any { it > 0 && nextPositions[it] == nextPositions[it - 1] }) continue
 
                 val next = State(nextPositions)
                 val nextSteps = steps + 1
