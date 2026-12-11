@@ -20,12 +20,12 @@ class Day11Test {
     @Test
     fun part2_test() {
         val result = Day11(readInput("Day11_test")).part2()
-        assertEquals(40, result)
+        assertEquals(40L, result)
     }
 
     @Test
     fun part2_real() {
         val result = Day11(readInput("Day11")).part2()
-        assertEquals(40, result)
+        assertEquals(209_163_334_932_598L, result)
     }
 }

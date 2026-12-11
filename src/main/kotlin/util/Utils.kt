@@ -30,14 +30,39 @@ fun parseUlongs(str: String): List<ULong> =
 fun parseLongs(str: String): List<Long> =
     numPattern.findAll(str).map { it.value.toLong() }.toList()
 
+fun LongRange.sizeAsLong(): Long =
+    if (isEmpty()) 0L else last - first + 1
+
 fun IntRange.intersectRange(other: IntRange) =
     (maxOf(first, other.first)..minOf(last, other.last))
 
-fun LongRange.intersectRange(other: LongRange) =
-    (maxOf(first, other.first)..minOf(last, other.last))
+fun LongRange.intersectRange(other: LongRange): LongRange {
+    if (isEmpty() || other.isEmpty()) return 1L..0L
+    val lower = maxOf(first, other.first)
+    val upper = minOf(last, other.last)
+    return if (lower <= upper) lower..upper else 1L..0L
+}
 
-fun LongRange.mergeRange(other: LongRange) =
-    (minOf(first, other.first)..maxOf(last, other.last))
+fun Iterable<LongRange>.mergeRange(): List<LongRange> {
+    val sorted = filterNot { it.isEmpty() }.sortedBy { it.first }
+    val merged = mutableListOf<LongRange>()
+
+    for (range in sorted) {
+        val previous = merged.lastOrNull()
+        if (previous == null ||
+            previous.last != Long.MAX_VALUE && range.first > previous.last + 1
+        ) {
+            merged.add(range)
+        } else {
+            merged[merged.lastIndex] = previous.first..maxOf(previous.last, range.last)
+        }
+    }
+
+    return merged
+}
+
+fun LongRange.mergeRange(other: LongRange): List<LongRange> =
+    listOf(this, other).mergeRange()
 
 fun Double.almostEqual(other: Double) = abs(this - other) < 0.0001
 

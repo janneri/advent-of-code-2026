@@ -1,4 +1,9 @@
+import util.intersectRange
+import util.mergeRange
+import util.sizeAsLong
+
 class Day11(inputLines: List<String>) {
+    private val instructions = inputLines.map { Instruction.parse(it) }
 
     data class Instruction(val op: Char, val arg: Long, val conditionOp: Char?, val conditionArg: Long?) {
         companion object {
@@ -27,49 +32,47 @@ class Day11(inputLines: List<String>) {
                 else -> acc
             }
         }
-        fun reverseExecute(acc: Long): Set<Long> {
-            val previousIfExecuted = when (op) {
-                '+' -> acc - arg // acc = prev + arg → prev = acc - arg
-                '-' -> arg - acc // acc = arg - prev → prev = arg - acc
-                else -> acc
-            }
-            if (conditionOp == null) return setOf(previousIfExecuted)
 
-            return buildSet {
-                if (!shouldExecute(acc)) add(acc)
-                if (shouldExecute(previousIfExecuted)) add(previousIfExecuted)
+        fun reverseExecute(output: LongRange): List<LongRange> {
+            // Shift it by arg in the opposite direction of the operation
+            val inverse = when (op) {
+                '+' -> (output.first - arg)..(output.last - arg)
+                '-' -> (arg - output.last)..(arg - output.first)
+                else -> output
             }
+
+            if (conditionOp == null || conditionArg == null) return listOf(inverse)
+
+            val activeRange: LongRange?
+            val inactiveRange: LongRange
+            if (conditionOp == '<') {
+                // if acc < c, the active inputs are <= c - 1; skipped inputs are >= c
+                activeRange = Long.MIN_VALUE..<conditionArg
+                inactiveRange = conditionArg..Long.MAX_VALUE
+            } else {
+                // if acc > c, active inputs are >= c + 1; skipped inputs are <= c
+                activeRange = (conditionArg + 1)..Long.MAX_VALUE
+                inactiveRange = Long.MIN_VALUE..conditionArg
+            }
+
+            // Possible values if not executed due to condition not met:
+            val skipped = output.intersectRange(inactiveRange)
+            // Possible values if executed:
+            val executed = activeRange.let { inverse.intersectRange(it) }
+
+            return listOfNotNull(skipped.takeUnless { it.isEmpty() }, executed.takeUnless { it.isEmpty() })
         }
     }
 
-    private val instructions = inputLines.map { Instruction.parse(it) }
-
-    private fun executeInstructions(start: Long) = instructions.fold(start) { acc, instruction ->
+    fun part1(): Long =  instructions.fold(2026L) { acc, instruction ->
         instruction.execute(acc)
     }
 
-    fun part1(): Long = executeInstructions(2026L)
-
-    fun part2(): Int {
-        // Instruction index,value -> result
-        val results = mutableSetOf<Long>()
-        val visited = mutableSetOf<Pair<Int, Long>>()
-        val queue = ArrayDeque(listOf(instructions.lastIndex to 2026L))
-        while (queue.isNotEmpty()) {
-            val (index, value) = queue.removeFirst()
-            if (index < 0) {
-                results.add(value)
-                continue
-            }
-
-            if ((index to value) in visited) continue
-            visited.add(index to value)
-
-            val instruction = instructions[index]
-            val prevValues = instruction.reverseExecute(value)
-            queue.addAll(prevValues.map { index - 1 to it })
+    fun part2(): Long {
+        var candidateRanges = listOf(2026L..2026L)
+        for (instruction in instructions.asReversed()) {
+            candidateRanges = candidateRanges.flatMap { instruction.reverseExecute(it) }.mergeRange()
         }
-
-        return results.size
+        return candidateRanges.sumOf { it.sizeAsLong() }
     }
 }
