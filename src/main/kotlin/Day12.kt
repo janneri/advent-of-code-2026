@@ -1,6 +1,7 @@
 import util.Grid
 import util.Direction
 import util.Point
+import util.PointL
 import util.parseSections
 import util.parseSectionsToText
 
@@ -22,11 +23,6 @@ class Day12(input: String) {
     }
 
     class VirtualGrid(rooms: List<Room>, rootRoomId: Char, private val recursiveExpansions: Int) {
-        data class Position(val x: Long, val y: Long) {
-            fun move(direction: Direction) =
-                Position(x + direction.dx, y + direction.dy)
-        }
-
         private val roomsById = rooms.associateBy { it.id }
         private val rootRoom = roomsById.getValue(rootRoomId)
         private val recursiveGrid = rootRoom.recursiveGrid
@@ -36,16 +32,16 @@ class Day12(input: String) {
         val width = expandedDimension(recursiveGrid.width, recursiveExpansions + 2)
         val height = expandedDimension(recursiveGrid.height, recursiveExpansions + 2)
 
-        operator fun get(position: Position): Char? {
-            if (position !in this) return null
-            return getTile(rootRoom, recursiveExpansions, position.x, position.y)
+        operator fun get(point: PointL): Char? {
+            if (point !in this) return null
+            return getTile(rootRoom, recursiveExpansions, point.x, point.y)
         }
 
-        operator fun contains(position: Position): Boolean =
-            position.x in 0..<width && position.y >= 0 && position.y < height
+        operator fun contains(point: PointL): Boolean =
+            point.x in 0..<width && point.y >= 0 && point.y < height
 
-        fun neighbor(position: Position, direction: Direction): Char? =
-            get(position.move(direction))
+        fun neighbor(point: PointL, direction: Direction): Char? =
+            get(point.move(direction))
 
         private fun getTile(room: Room, expansionsRemaining: Int, x: Long, y: Long): Char {
             if (expansionsRemaining == 0) {

@@ -148,6 +148,32 @@ data class LongCoord(val x: Long, val y: Long) {
     override fun toString() = "($x, $y)"
 }
 
+data class PointL(val x: Long, val y: Long) : Comparable<PointL> {
+    fun neighbors(): List<PointL> = Direction.entries.map { move(it) }
+
+    fun distanceTo(other: PointL): Long = abs(x - other.x) + abs(y - other.y)
+
+    fun move(direction: Direction, amount: Long = 1L) =
+        PointL(x + amount * direction.dx, y + amount * direction.dy)
+
+    fun move(xDiff: Long, yDiff: Long) =
+        PointL(x + xDiff, y + yDiff)
+
+    operator fun plus(other: PointL) =
+        PointL(x + other.x, y + other.y)
+
+    operator fun minus(other: PointL) =
+        PointL(x - other.x, y - other.y)
+
+    operator fun div(divisor: Long) =
+        PointL(x / divisor, y / divisor)
+
+    override fun compareTo(other: PointL) =
+        compareValuesBy(this, other, { it.y }, { it.x })
+
+    override fun toString() = "($x, $y)"
+}
+
 data class Vec(val dx: Int, val dy: Int) {
     fun turnRight() = Vec(-dy, dx)
 }

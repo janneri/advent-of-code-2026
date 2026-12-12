@@ -1,6 +1,9 @@
 import util.readInput
 import util.readInputText
+import util.Grid
 import util.Point
+import util.PointL
+import util.drawGrid
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -31,10 +34,45 @@ class Day12Test {
 
         assertEquals(125L, grid.width)
         assertEquals(125L, grid.height)
-        assertEquals('#', grid[Day12.VirtualGrid.Position(0, 0)])
-        assertEquals('.', grid[Day12.VirtualGrid.Position(0, 2)])
-        assertEquals('#', grid.neighbor(Day12.VirtualGrid.Position(0, 0), util.Direction.RIGHT))
-        assertEquals(null, grid[Day12.VirtualGrid.Position(125, 0)])
+        assertEquals('#', grid[PointL(0, 0)])
+        assertEquals('.', grid[PointL(0, 2)])
+        assertEquals('#', grid.neighbor(PointL(0, 0), util.Direction.RIGHT))
+        assertEquals(null, grid[PointL(125, 0)])
+    }
+
+    @Test
+    fun visualizes_small_recursive_deployment() {
+        val rooms = listOf(
+            Day12.Room('A', Grid.of(listOf("AB", "BA")), Grid.of(listOf("#.", ".#"))),
+            Day12.Room('B', Grid.of(listOf("BA", "AB")), Grid.of(listOf("..", "##")))
+        )
+        val grid = Day12.VirtualGrid(rooms, 'A', 1)
+        val coordinates = (0 until grid.height.toInt()).flatMap { y ->
+            (0 until grid.width.toInt()).map { x -> Point(x, y) }
+        }.toSet()
+        val rendered = (0 until grid.height.toInt()).map { y ->
+            (0 until grid.width.toInt()).joinToString("") { x ->
+                grid[PointL(x.toLong(), y.toLong())].toString()
+            }
+        }
+
+        drawGrid(coordinates) { point ->
+            grid[PointL(point.x.toLong(), point.y.toLong())]!!
+        }
+
+        assertEquals(
+            listOf(
+                "#.....#.",
+                ".#####.#",
+                "..#.#...",
+                "##.#.###",
+                "..#.#...",
+                "##.#.###",
+                "#.....#.",
+                ".#####.#"
+            ),
+            rendered
+        )
     }
 
     @Test
