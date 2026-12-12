@@ -14,6 +14,10 @@ fun parseSections(input: String, delimeter: String = "\n\n"): List<List<String>>
     input.split(delimeter)
         .map { it.split("\n") }
 
+fun parseSectionsToText(input: String, delimeter: String = "\n\n"): List<String> =
+    input.split(delimeter)
+        .map { it.trim() }
+
 infix fun <E> Set<E>.overlaps(otherSet: Set<E>): Boolean = this.any { otherSet.contains(it) }
 
 fun sumN(n: Long): Long = n * (n + 1) / 2
