@@ -1,9 +1,6 @@
-import util.readInput
-import util.readInputText
-import util.Grid
+import util.Direction.*
 import util.Point
-import util.PointL
-import util.drawGrid
+import util.readInputText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -28,74 +25,43 @@ class Day12Test {
     }
 
     @Test
-    fun virtual_grid_calculates_tiles_on_demand() {
-        val rooms = Day12(readInputText("Day12_test")).rooms
-        val grid = Day12.VirtualGrid(rooms, 'T', 1)
+    fun room_distance_map_connects_all_reachable_doors() {
+        val room = Day12(readInputText("Day12_test")).rooms.first()
 
-        assertEquals(125L, grid.width)
-        assertEquals(125L, grid.height)
-        assertEquals('#', grid[PointL(0, 0)])
-        assertEquals('.', grid[PointL(0, 2)])
-        assertEquals('#', grid.neighbor(PointL(0, 0), util.Direction.RIGHT))
-        assertEquals(null, grid[PointL(125, 0)])
+        assertEquals(16, room.distMap.size)
+        assertEquals(0, room.distMap[UP to UP])
+        assertEquals(4, room.distMap[UP to RIGHT])
+        assertEquals(6, room.distMap[UP to DOWN])
+        assertEquals(8, room.distMap[UP to LEFT])
+        assertEquals(4, room.distMap[RIGHT to DOWN])
+        assertEquals(6, room.distMap[RIGHT to LEFT])
+        assertEquals(4, room.distMap[DOWN to LEFT])
+        assertEquals(room.distMap[UP to RIGHT], room.distMap[RIGHT to UP])
     }
 
     @Test
-    fun visualizes_small_recursive_deployment() {
-        val rooms = listOf(
-            Day12.Room('A', Grid.of(listOf("AB", "BA")), Grid.of(listOf("#.", ".#"))),
-            Day12.Room('B', Grid.of(listOf("BA", "AB")), Grid.of(listOf("..", "##")))
-        )
-        val grid = Day12.VirtualGrid(rooms, 'A', 1)
-        val coordinates = (0 until grid.height.toInt()).flatMap { y ->
-            (0 until grid.width.toInt()).map { x -> Point(x, y) }
-        }.toSet()
-        val rendered = (0 until grid.height.toInt()).map { y ->
-            (0 until grid.width.toInt()).joinToString("") { x ->
-                grid[PointL(x.toLong(), y.toLong())].toString()
-            }
+    fun recursive_distance_has_expected_shallow_costs() {
+        val day = Day12(readInputText("Day12_test"))
+        val leftToRight = { depth: Int ->
+            day.recursiveDist(
+                Day12.RouteKey(depth, 'T', LEFT, RIGHT)
+            )
         }
 
-        drawGrid(coordinates) { point ->
-            grid[PointL(point.x.toLong(), point.y.toLong())]!!
-        }
-
-        assertEquals(
-            listOf(
-                "#.....#.",
-                ".#####.#",
-                "..#.#...",
-                "##.#.###",
-                "..#.#...",
-                "##.#.###",
-                "#.....#.",
-                ".#####.#"
-            ),
-            rendered
-        )
+        assertEquals(40L, leftToRight(1))
+        assertEquals(222L, leftToRight(2))
     }
 
     @Test
     fun part1_test() {
         val result = Day12(readInputText("Day12_test")).part1()
-        assertEquals(19472200, result)
+        assertEquals(19472200L, result)
     }
 
     @Test
     fun part1_real() {
         val result = Day12(readInputText("Day12")).part1()
-        assertEquals(19472200, result)
+        assertEquals(908566144349336L, result)
     }
     
-    @Test
-    fun part2_test() {
-        val result = Day12(readInputText("Day12_test")).part2()
-        assertEquals(2, result)
-    }
-
-    @Test
-    fun part2_real() {
-        val result = Day12(readInputText("Day12")).part2()
-        assertEquals(2, result)
-    }
 }

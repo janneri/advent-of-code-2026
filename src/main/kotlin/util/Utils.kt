@@ -388,6 +388,8 @@ data class Grid<T>(val width: Int,
         return shortestPaths
     }
 
+    fun lastX(): Int = width - 1
+
     companion object {
         fun of(lines: List<String>): Grid<Char> {
             val tiles: Map<Point, Char> = lines.flatMapIndexed { y, line ->

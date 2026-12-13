@@ -1,17 +1,49 @@
-import util.Grid
-import util.Direction
-import util.Point
-import util.PointL
-import util.parseSections
-import util.parseSectionsToText
-
-// See puzzle in https://adventofcode.com/2026/day/12
+import util.*
+import java.util.PriorityQueue
 
 class Day12(input: String) {
     val roomInputs = parseSectionsToText(input, "\n\n\n")
     val rooms = roomInputs.map { Room.parse(parseSections(it)) }
+    private val roomsById = rooms.associateBy { it.id }
 
     data class Room(val id: Char, val recursiveGrid: Grid<Char>, val grid: Grid<Char>) {
+        private fun centerPort(grid: Grid<*>, direction: Direction): Point = when (direction) {
+            Direction.UP -> Point(grid.width / 2, 0)
+            Direction.RIGHT -> Point(grid.lastX(), grid.height / 2)
+            Direction.DOWN -> Point(grid.width / 2, grid.lastY())
+            Direction.LEFT -> Point(0, grid.height / 2)
+        }
+
+        // Mundane grids use physical doors; recursive grids use center-side ports for route queries.
+        val mundaneDoors = Direction.entries.associateWith { centerPort(grid, it) }
+        val recursivePorts = Direction.entries.associateWith { centerPort(recursiveGrid, it) }
+
+        val floors = grid.findCoords('.').toSet()
+
+        val distMap: Map<Pair<Direction, Direction>, Int> = buildMap {
+            mundaneDoors.forEach { (startDirection, start) ->
+                val distances = mutableMapOf(start to 0)
+                val queue = ArrayDeque<Point>().apply { addLast(start) }
+
+                while (queue.isNotEmpty()) {
+                    val current = queue.removeFirst()
+                    val nextDistance = distances.getValue(current) + 1
+                    current.neighbors()
+                        .filter { it in floors && it !in distances }
+                        .forEach { neighbor ->
+                            distances[neighbor] = nextDistance
+                            queue.addLast(neighbor)
+                        }
+                }
+
+                mundaneDoors.forEach { (destinationDirection, destination) ->
+                        distances[destination]?.let { distance ->
+                            put(startDirection to destinationDirection, distance)
+                        }
+                }
+            }
+        }
+
         companion object {
             fun parse(input: List<List<String>>): Room {
                 val id = input[0][0][6]
@@ -22,105 +54,77 @@ class Day12(input: String) {
         }
     }
 
-    class VirtualGrid(rooms: List<Room>, rootRoomId: Char, private val recursiveExpansions: Int) {
-        private val roomsById = rooms.associateBy { it.id }
-        private val rootRoom = roomsById.getValue(rootRoomId)
-        private val recursiveGrid = rootRoom.recursiveGrid
-        private val baseWidth = recursiveGrid.width.toLong()
-        private val baseHeight = recursiveGrid.height.toLong()
+    data class RouteKey(
+        val depth: Int,
+        val roomId: Char,
+        val entry: Direction,
+        val exit: Direction
+    )
 
-        val width = expandedDimension(recursiveGrid.width, recursiveExpansions + 2)
-        val height = expandedDimension(recursiveGrid.height, recursiveExpansions + 2)
+    private data class SearchState(val point: Point, val going: Direction)
+    private data class SearchNode(val state: SearchState, val cost: Long)
 
-        operator fun get(point: PointL): Char? {
-            if (point !in this) return null
-            return getTile(rootRoom, recursiveExpansions, point.x, point.y)
+    private val routeMemo = mutableMapOf<RouteKey, Long?>()
+
+    fun recursiveDist(routeKey: RouteKey): Long? {
+        if (routeMemo.containsKey(routeKey)) return routeMemo[routeKey]
+
+        val room = roomsById.getValue(routeKey.roomId)
+        if (routeKey.depth == 0) { // At depth zero, this room is deployed in mundane mode.
+            val distance = room.distMap[routeKey.entry to routeKey.exit]?.toLong()
+            routeMemo[routeKey] = distance
+            return distance
         }
 
-        operator fun contains(point: PointL): Boolean =
-            point.x in 0..<width && point.y >= 0 && point.y < height
+        val recursiveGrid = room.recursiveGrid
+        val start = room.recursivePorts.getValue(routeKey.entry) // Start at the center port on the entry side.
+        val end = room.recursivePorts.getValue(routeKey.exit) // Reach the center port on the exit side.
+        val startState = SearchState(start, routeKey.entry.turnOpposite())
+        val distances = mutableMapOf(startState to 0L) // Best known cost to each point-and-arrival-direction state.
+        val queue = PriorityQueue<SearchNode>(compareBy { it.cost }).apply {
+            add(SearchNode(startState, 0L))
+        }
+        var best: Long? = null
 
-        fun neighbor(point: PointL, direction: Direction): Char? =
-            get(point.move(direction))
+        while (queue.isNotEmpty()) {
+            val (state, currentCost) = queue.remove()
 
-        private fun getTile(room: Room, expansionsRemaining: Int, x: Long, y: Long): Char {
-            if (expansionsRemaining == 0) {
-                val roomId = room.recursiveGrid[
-                    Point((x / baseWidth).toInt(), (y / baseHeight).toInt())
-                ]!!
-                val deployedRoom = roomsById.getValue(roomId)
-                return deployedRoom.grid[
-                    Point((x % baseWidth).toInt(), (y % baseHeight).toInt())
-                ]!!
+            val childId = recursiveGrid[state.point]!! // The child room occupying the current recursive-grid tile.
+            val childEntry = state.going.turnOpposite() // The side of that child through which we entered.
+
+            if (state.point == end) {
+                // Ask the child for entry-to-exit cost.
+                recursiveDist(
+                    RouteKey(routeKey.depth - 1, childId, childEntry, routeKey.exit)
+                )?.let { exitCost -> // Only form a complete route if the child has a connecting path.
+                    val candidate = currentCost + exitCost
+                    best = minOf(best ?: Long.MAX_VALUE, candidate) // Keep the cheapest completed route.
+                }
             }
 
-            val childWidth = expandedDimension(recursiveGrid.width, expansionsRemaining + 1)
-            val childHeight = expandedDimension(recursiveGrid.height, expansionsRemaining + 1)
-            val roomId = room.recursiveGrid[
-                Point((x / childWidth).toInt(), (y / childHeight).toInt())
-            ]!!
-            val childRoom = roomsById.getValue(roomId)
-            return getTile(childRoom, expansionsRemaining - 1, x % childWidth, y % childHeight)
+            for (direction in Direction.entries) { // Consider moving to each adjacent child-room tile.
+                if (direction == childEntry) continue // Do not turn straight back through the doorway we entered.
+
+                val nextPoint = state.point.move(direction) // Candidate neighboring tile in the recursive grid.
+                if (nextPoint !in recursiveGrid) continue
+
+                // First cross the current child from its entry to this exit side; then step into the neighbor.
+                val childCost = recursiveDist(
+                    RouteKey(routeKey.depth - 1, childId, childEntry, direction)
+                ) ?: continue // Ignore this move if that child has no route between these sides.
+                val nextCost = currentCost + childCost + 1 // Add child traversal cost and one step between room doors.
+                val nextState = SearchState(nextPoint, direction)
+
+                if (nextCost >= (distances[nextState] ?: Long.MAX_VALUE)) continue // Keep only improvements.
+                distances[nextState] = nextCost // Record the improved cost for this point and arrival direction.
+                queue.add(SearchNode(nextState, nextCost))
+            }
         }
 
-        private fun expandedDimension(base: Int, levels: Int): Long =
-            (0 until levels).fold(1L) { size, _ -> size * base }
+        routeMemo[routeKey] = best
+        return best
     }
 
-    /*
-    Start with a recursive deployment of room T, perform a total of eight recursive expansions,
-    and then deploy every room on your resulting map in mundane mode.
+    fun part1(): Long = recursiveDist(RouteKey(9, 'T', Direction.LEFT, Direction.RIGHT))!!
 
-    Then, what is the fewest steps required to get from any empty space in the leftmost column to any empty space in the rightmost column?
-     */
-
-    /*
-    So, in this example, you would start with this map:
-
-92tt9
-2929t
-TTt2T
-ttt29
-99t9t
-After a single recursive expansion, you would have this much larger map:
-
-9222992299t9tt9t9tt992229
-ttt9t222t29t2tt9t2ttttt9t
-t2ttt222t2t9t9tt9t9tt2ttt
-t9t299t222tt22ttt22tt9t29
-9tt9t292299tt299tt299tt9t
-92299922299229992229t9tt9
-222t2ttt9t222t2ttt9t9t2tt
-222t2t2ttt222t2t2tttt9t9t
-9t222t9t299t222t9t29tt22t
-292299tt9t292299tt9t9tt29
-92tt992tt9t9tt99229992tt9
-2929t2929t9t2tt222t22929t
-TTt2TTTt2Tt9t9t222t2TTt2T
-ttt29ttt29tt22t9t222ttt29
-99t9t99t9t9tt292922999t9t
-t9tt9t9tt9t9tt99229992229
-9t2tt9t2tt9t2tt222t2ttt9t
-t9t9tt9t9tt9t9t222t2t2ttt
-tt22ttt22ttt22t9t222t9t29
-9tt299tt299tt29292299tt9t
-9222992229t9tt992229t9tt9
-ttt9tttt9t9t2ttttt9t9t2tt
-t2tttt2tttt9t9tt2tttt9t9t
-t9t29t9t29tt22tt9t29tt22t
-9tt9t9tt9t9tt299tt9t9tt29
-
-To get the final map, after all recursive expansions have been performed, you will still need to perform the final step of deploying all rooms shown in your map in mundane mode. In the above example, performing a single recursive expansion leaves you with a 25x25 map; deploying all of those rooms in mundane mode would then leave you with a 125x125 map!
-     */
-
-    fun part1(): Int {
-        val grid = VirtualGrid(rooms, 'T', 8)
-
-        roomInputs.forEach { room -> println(room) }
-        return 0
-    }
-    
-    fun part2(): Int {
-        return 0
-    }
 }

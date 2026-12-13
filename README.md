@@ -17,6 +17,7 @@ Solutions with Kotlin.
 | [Day 9: Damaged Traces](https://adventofcode.com/2026/day/9) | [`Day09.kt`](src/main/kotlin/Day09.kt) | 232 | Grid constraint propagation and single-loop pruning |
 | [Day 10: Icy Expanse](https://adventofcode.com/2026/day/10) | [`Day10.kt`](src/main/kotlin/Day10.kt) | 158 | BFS distances, memoized assignment, and A* search |
 | [Day 11: Sprawling Warehouse](https://adventofcode.com/2026/day/11) | [`Day11.kt`](src/main/kotlin/Day11.kt) | 77 | Reverse interval propagation and conditional range merging |
+| [Day 12: Unfathomable Workshop](https://adventofcode.com/2026/day/12) | [`Day12.kt`](src/main/kotlin/Day12.kt) | 129 | Memoized recursive Dijkstra over room templates |
 
 ## Blog 2026 - days
 
@@ -105,6 +106,18 @@ For example, use the seed `abcde`:
    - Its offset in the block is `7 - 6 = 1`.
    - Mapping back gives `sourceIndex = 2 * 2 - 2 - 1 = 1`.
    - Index 1 in the seed is `b`, so the character at index 7 is `b`.
+
+### Day 12: Unfathomable Workshop
+
+The fully expanded workshop is far too large to build in memory. Instead, each mundane room gets a door-to-door distance map: a BFS from each of its four doors records the shortest distance to every reachable door.
+
+`recursiveDist` searches one small recursive room grid at a time. At depth zero it uses the mundane room's distance map. At greater depths, it runs Dijkstra over the room IDs in the recursive grid. A search state includes both the current tile and the direction of arrival, because the cost to cross that tile depends on which side the child room was entered from. Each move's weight is the recursively computed cost through the child room plus one step to cross into the neighboring room.
+
+The memo key is `(depth, roomId, entry, exit)`, so the same recursive route is calculated only once. The top-level call uses depth 9: the initial recursive deployment of `T`, eight further recursive expansions, and mundane rooms at the leaves. Distances use `Long`, since the real-input answer exceeds `Int`.
+
+This implementation follows the center-port assumption: it searches from the center of the outer left edge to the center of the outer right edge. The puzzle wording permits any empty position on those edges, so this is an explicit assumption of the solution.
+
+The sample's depth-1 and depth-2 routes are 40 and 222 steps; its full answer is 19,472,200.
 
 ## Kotlin tips for AoC
 
