@@ -14,7 +14,7 @@ Solutions with Kotlin.
 | [Day 6: Grid of Lights](https://adventofcode.com/2026/day/6) | [`Day06.kt`](src/main/kotlin/Day06.kt) | 83 | Graph-center search, BFS distances, and grid-coordinate alignment |
 | [Day 7: Lava Flows](https://adventofcode.com/2026/day/7) | [`Day07.kt`](src/main/kotlin/Day07.kt) | 90 | Recursive coordinate resolution and Z3 constraint solving |
 | [Day 8: Word Pass](https://adventofcode.com/2026/day/8) | [`Day08.kt`](src/main/kotlin/Day08.kt) | 42 | Triangular growth and backward character lookup |
-| [Day 9: Damaged Traces](https://adventofcode.com/2026/day/9) | [`Day09.kt`](src/main/kotlin/Day09.kt) | 232 | Grid constraint propagation and single-loop pruning |
+| [Day 9: Damaged Traces](https://adventofcode.com/2026/day/9) | [`Day09.kt`](src/main/kotlin/Day09.kt) | 182 | Pipe-shape candidate propagation, cluster search, and premature-loop pruning |
 | [Day 10: Icy Expanse](https://adventofcode.com/2026/day/10) | [`Day10.kt`](src/main/kotlin/Day10.kt) | 158 | BFS distances, memoized assignment, and A* search |
 | [Day 11: Sprawling Warehouse](https://adventofcode.com/2026/day/11) | [`Day11.kt`](src/main/kotlin/Day11.kt) | 77 | Reverse interval propagation and conditional range merging |
 | [Day 12: Unfathomable Workshop](https://adventofcode.com/2026/day/12) | [`Day12.kt`](src/main/kotlin/Day12.kt) | 129 | Memoized recursive Dijkstra over room templates |
@@ -40,18 +40,6 @@ Kotlin 2.4 adds a few features that can help with common puzzle tasks. See the [
   ```
 
 - **Map fallback variants** ([experimental](https://kotlinlang.org/docs/whatsnew24.html#new-map-fallback-functions-to-distinguish-null-values-and-missing-keys)): `getOrPutIfMissing()` distinguishes an absent key from a key explicitly mapped to `null`, which can help with nullable memoization caches. These APIs require `@OptIn(ExperimentalStdlibApi::class)`.
-
-### Day 9: Repairing damaged traces
-
-Each cell tracks which directions it could connect to. Known traces fix their directions immediately, while damaged cells are resolved by repeatedly applying two rules: two active connections force the other directions inactive, and two inactive connections force the remaining directions active.
-
-Part 2 also requires every trace to belong to one closed loop. When a forced path could close into a smaller loop, the closing connection is rejected so the remaining traces can still join the loop. The solver repeats these deductions until the grid stops changing, then verifies that every trace is resolved and that the loop contains them all.
-
-### Day 10: Getting robots to shelters
-
-For Part 1, robots move independently, but each shelter can only be used once. A BFS from each robot finds its shortest distance to every reachable shelter. A memoized assignment search then chooses distinct shelters to minimize the total distance; assigning each robot to its nearest shelter independently can produce conflicts or a non-minimal result.
-
-Part 2 broadcasts the same direction to every robot, so their movements must be searched together. The search state contains all robot positions, sorted to treat robots as interchangeable. A* prioritizes states by steps taken plus a lower bound: the greatest distance from any robot to its nearest shelter. Since one instruction moves a robot by at most one tile, this is a valid lower bound. `bestDistance` records the fewest steps found for each state so routes that do not improve it are not queued again.
 
 ### Day 8: Word Pass - finding characters without building the whole string
 
@@ -106,6 +94,18 @@ For example, use the seed `abcde`:
    - Its offset in the block is `7 - 6 = 1`.
    - Mapping back gives `sourceIndex = 2 * 2 - 2 - 1 = 1`.
    - Index 1 in the seed is `b`, so the character at index 7 is `b`.
+
+### Day 9: Repairing damaged traces
+
+Each cell stores the pipe shapes it could contain. Local propagation removes shapes that cannot connect consistently with a neighboring cell or that point outside the board or into a wall. Part 1 repeats this propagation until stable, then scores cells with a single remaining shape.
+
+For Part 2, the solver groups undecided cells into orthogonally connected clusters and recursively tries candidate assignments in each cluster. It keeps only shapes that appear in at least one valid assignment, rejecting assignments that close a loop smaller than the total number of non-wall traces. Local propagation and cluster pruning repeat until no more candidates are removed, and the remaining resolved shapes are scored.
+
+### Day 10: Getting robots to shelters
+
+For Part 1, robots move independently, but each shelter can only be used once. A BFS from each robot finds its shortest distance to every reachable shelter. A memoized assignment search then chooses distinct shelters to minimize the total distance; assigning each robot to its nearest shelter independently can produce conflicts or a non-minimal result.
+
+Part 2 broadcasts the same direction to every robot, so their movements must be searched together. The search state contains all robot positions, sorted to treat robots as interchangeable. A* prioritizes states by steps taken plus a lower bound: the greatest distance from any robot to its nearest shelter. Since one instruction moves a robot by at most one tile, this is a valid lower bound. `bestDistance` records the fewest steps found for each state so routes that do not improve it are not queued again.
 
 ### Day 12: Unfathomable Workshop
 

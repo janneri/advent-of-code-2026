@@ -1,232 +1,211 @@
 import util.Direction
 import util.Direction.*
-import util.drawGrid
-import util.Grid
 import util.Point
 
-
 class Day09(inputLines: List<String>) {
-    private val board = ConnectionGrid(inputLines)
 
-    private val microsecondsPerTrace = mapOf(
-        '|' to 2,
-        '-' to 3,
-        'F' to 5,
-        '7' to 7,
-        'L' to 11,
-        'J' to 13
+    private val shapes = mapOf(
+        '|' to setOf(UP, DOWN),
+        '-' to setOf(LEFT, RIGHT),
+        'F' to setOf(DOWN, RIGHT),
+        '7' to setOf(DOWN, LEFT),
+        'L' to setOf(UP, RIGHT),
+        'J' to setOf(UP, LEFT)
     )
 
-    fun part1(): Long {
-        board.resolve()
-        return printTime(board.resolvedTraces())
+    private val board = buildMap {
+        inputLines.forEachIndexed { y, line ->
+            line.forEachIndexed { x, c ->
+                val possibleShapes = when (c) {
+                    '#' -> emptySet()
+                    in shapes -> setOf(c)
+                    else -> shapes.keys
+                }
+                put(Point(x, y), possibleShapes.toMutableSet())
+            }
+        }
     }
 
-    fun part2(): Long =
-        printTime(board.solveSingleLoop().asSequence())
+    private val walls = board.filterValues { it.isEmpty() }.keys
 
-    private fun printTime(traces: Sequence<Pair<Point, Char>>): Long =
+    private val microsecondsPerTrace =
+        mapOf('|' to 2, '-' to 3, 'F' to 5, '7' to 7, 'L' to 11, 'J' to 13)
+
+    private fun printTime(traces: List<Pair<Point, Char>>): Long =
         traces.sumOf { (coord, shape) ->
-            val basePrintTime = microsecondsPerTrace[shape] ?: return@sumOf 0L
+            val basePrintTime = microsecondsPerTrace[shape]!!
             basePrintTime * (1L + coord.y + 1000L * coord.x)
         }
 
-    class ConnectionGrid(inputLines: List<String>) {
-        enum class ConnectionState { UNKNOWN, ACTIVE, INACTIVE }
+    private fun resolvedShapeMap(): Map<Point, Char> =
+        board.mapNotNull { (point, candidates) ->
+            candidates.singleOrNull()?.let { point to it }
+        }.toMap()
 
-        private data class PathEnd(val cell: Point, val length: Int)
-
-        private val grid = Grid.of(inputLines)
-        private val candidateDirs = mapOf(
-            '|' to setOf(UP, DOWN),
-            '-' to setOf(LEFT, RIGHT),
-            'F' to setOf(DOWN, RIGHT),
-            '7' to setOf(DOWN, LEFT),
-            'L' to setOf(UP, RIGHT),
-            'J' to setOf(UP, LEFT)
-        )
-
-        fun solveSingleLoop(): List<Pair<Point, Char>> {
-            val traceCount = grid.coords().count { grid[it] != '#' }
-            resolveToFixpoint(traceCount)
-
-            val traces = resolvedTraces().toList()
-            check(traces.size == traceCount) {
-                "Could only resolve ${traces.size} of $traceCount traces"
+    private fun isPossible(point: Point, shape: Char): Boolean {
+        val shapeDirs = shapes[shape]!!
+        for (dir in Direction.entries) {
+            val neighborPoint = point.move(dir)
+            if (neighborPoint !in board || neighborPoint in walls) {
+                // Cannot point towards a wall or outside the board
+                if (dir in shapeDirs) return false
+                continue
             }
-            check(traces.isNotEmpty() && loopLength(traces.toMap(), traces.first().first) == traceCount) {
-                "Resolved traces do not form one loop"
+
+            // If neighbor points towards us, we must point back AND
+            // If neighbor does not point towards us, we must not point towards it
+            val neighborShapes = board.getValue(neighborPoint)
+            val currentConnectsToNeighbor = dir in shapeDirs
+            val hasCompatibleNeighborShape = neighborShapes.any { neighborShape ->
+                val neighborDirs = shapes.getValue(neighborShape)
+                val neighborConnectsBack = dir.turnOpposite() in neighborDirs
+                currentConnectsToNeighbor == neighborConnectsBack
             }
-            return traces
+            if (!hasCompatibleNeighborShape) return false
         }
+        return true
+    }
 
-        // Edges at the board edge or beside an obstruction are impossible.
-        private val states: MutableMap<Point, MutableMap<Direction, ConnectionState>> =
-            grid.coords().filter { grid[it] != '#' }.associateWith { coord ->
-                Direction.entries.associateWith { dir ->
-                    val neighbor = grid.neighbor(coord, dir)
-                    if (neighbor == null || neighbor == '#') {
-                        ConnectionState.INACTIVE
-                    } else {
-                        ConnectionState.UNKNOWN
+    private fun crossOutImpossibleShapes(): Boolean {
+        var changed = false
+        board.forEach { (point, candidates) ->
+            if (candidates.size > 1) {
+                candidates.toList().forEach { shape ->
+                    if (!isPossible(point, shape)) {
+                        candidates.remove(shape)
+                        changed = true
                     }
-                }.toMutableMap()
-            }.toMutableMap()
-
-        fun resolve() {
-            resolveToFixpoint()
-        }
-
-        private fun resolveToFixpoint(traceCount: Int? = null) {
-            var pass = 0
-            var changed: Boolean
-            do {
-                changed = tryResolveEachCell()
-                if (traceCount != null && rejectShortLoops(traceCount)) changed = true
-                if (changed) {
-                    pass++
-                    println("After resolution pass $pass:")
-                    printConnectionGrid()
                 }
-            } while (changed)
-        }
-
-        fun resolvedTraces(): Sequence<Pair<Point, Char>> =
-            grid.coords().asSequence().mapNotNull { coord ->
-                shapeAt(coord)?.let { coord to it }
-            }
-
-        private fun stateOf(coord: Point, direction: Direction): ConnectionState =
-            states[coord]?.get(direction) ?: ConnectionState.INACTIVE
-
-        // Keeps the neighbor's mirrored connection in sync.
-        private fun setState(coord: Point, direction: Direction, state: ConnectionState): Boolean {
-            if (stateOf(coord, direction) == state) return false
-            states[coord]?.put(direction, state)
-            states[coord.move(direction)]?.put(direction.turnOpposite(), state)
-            return true
-        }
-
-        private fun directionsWithState(coord: Point, state: ConnectionState): List<Direction> =
-            Direction.entries.filter { stateOf(coord, it) == state }
-
-        private fun printConnectionGrid() {
-            drawGrid(grid.coords()) { coord ->
-                shapeAt(coord) ?: grid[coord] ?: error("Missing grid cell at $coord")
             }
         }
+        return changed
+    }
 
-        private fun shapeFor(activeDirs: Set<Direction>): Char =
-            candidateDirs.entries.firstOrNull { it.value == activeDirs }?.key ?: '?'
+    fun part1(): Long {
+        var changed = true
+        while (changed) changed = crossOutImpossibleShapes()
+        return printTime(resolvedShapeMap().toList())
+    }
 
-        private fun shapeAt(coord: Point): Char? {
-            val cell = grid[coord] ?: error("Missing grid cell at $coord")
-            if (cell == '#') return null
-            if (cell != '.') return cell
+    fun findUndecidedClusters(): List<List<Point>> {
+        val undecidedPoints = board.filterValues { it.size > 1 }.keys
+        val visited = mutableSetOf<Point>()
 
-            val activeDirs = directionsWithState(coord, ConnectionState.ACTIVE).toSet()
-            return shapeFor(activeDirs).takeIf { it != '?' }
-        }
+        return undecidedPoints.mapNotNull { start ->
+            if (!visited.add(start)) return@mapNotNull null
+            val queue = ArrayDeque<Point>().apply { add(start) }
 
-        private fun loopLength(shapes: Map<Point, Char>, start: Point): Int {
-            var cell = start
-            var incoming: Direction? = null
-            var length = 0
-
-            while (true) {
-                val directions = candidateDirs[shapes[cell]] ?: return 0
-                val backDirection = incoming?.turnOpposite()
-                if (backDirection != null && backDirection !in directions) return 0
-                val outgoing = if (backDirection == null) {
-                    directions.first()
-                } else {
-                    directions.first { it != backDirection }
-                }
-                val next = cell.move(outgoing)
-                length++
-                if (next == start) return length
-                if (next !in shapes || length >= shapes.size) return 0
-                cell = next
-                incoming = outgoing
-            }
-        }
-
-        // If closing a forced path would leave other traces out of the loop, that edge is impossible.
-        private fun rejectShortLoops(traceCount: Int): Boolean {
-            var changed = false
-            for (start in grid.findCoords('.')) {
-                val active = directionsWithState(start, ConnectionState.ACTIVE)
-                val unknown = directionsWithState(start, ConnectionState.UNKNOWN)
-                if (active.size != 1 || active.size + unknown.size <= 2) continue
-
-                val end = traceEnd(start, active.single()) ?: continue
-                val closingDirection = Direction.entries.firstOrNull {
-                    end.cell.move(it) == start
-                } ?: continue
-                if (end.length >= traceCount ||
-                    stateOf(end.cell, closingDirection) != ConnectionState.UNKNOWN
-                ) {
-                    continue
-                }
-                if (setState(end.cell, closingDirection, ConnectionState.INACTIVE)) changed = true
-            }
-            return changed
-        }
-
-        // Follow active edges through resolved cells until the path reaches another damaged tile.
-        private fun traceEnd(start: Point, firstDirection: Direction): PathEnd? {
-            var cell = start
-            var direction = firstDirection
-            var length = 1
-            val seen = mutableSetOf(start)
-
-            while (true) {
-                val next = cell.move(direction)
-                if (grid[next] == null || grid[next] == '#' || !seen.add(next)) return null
-                length++
-
-                val active = directionsWithState(next, ConnectionState.ACTIVE)
-                val backDirection = direction.turnOpposite()
-                if (backDirection !in active) return null
-                if (active.size == 1) {
-                    return if (grid[next] == '.') PathEnd(next, length) else null
-                }
-                if (active.size != 2) return null
-
-                direction = active.single { it != backDirection }
-                cell = next
-            }
-        }
-
-        private fun tryResolveEachCell(): Boolean {
-            var changed = false
-            grid.coords().filter { grid[it] != '#' }.forEach { coord ->
-                val dirs = candidateDirs[grid[coord]]
-                if (dirs != null) {
-                    if (applyState(coord, dirs, ConnectionState.ACTIVE)) changed = true
-                    if (applyState(coord, Direction.entries - dirs, ConnectionState.INACTIVE)) changed = true
-                } else {
-                    val active = directionsWithState(coord, ConnectionState.ACTIVE)
-                    val inactive = directionsWithState(coord, ConnectionState.INACTIVE)
-                    val undecided = Direction.entries - active.toSet() - inactive.toSet()
-                    // Two active edges, or two inactive edges, force the remaining directions.
-                    val forcedState = when {
-                        active.size == 2 -> ConnectionState.INACTIVE
-                        inactive.size == 2 -> ConnectionState.ACTIVE
-                        else -> null
+            buildList {
+                while (queue.isNotEmpty()) {
+                    val point = queue.removeFirst()
+                    add(point)
+                    point.neighbors().forEach { neighbor ->
+                        if (neighbor in undecidedPoints && visited.add(neighbor)) {
+                            queue.add(neighbor)
+                        }
                     }
-                    if (forcedState != null && applyState(coord, undecided, forcedState)) changed = true
                 }
             }
-            return changed
+        }
+    }
+
+    fun shapesThatWork(cluster: List<Point>, totalTraceCount: Int): Map<Point, Set<Char>> {
+        // Collect shapes used by at least one valid assignment for each point in [cluster]
+        val working = cluster.associateWith { mutableSetOf<Char>() }
+
+        fun fill(index: Int) {
+            if (index == cluster.size) {
+                val resolved = resolvedShapeMap()
+                val hasPrematureLoop = cluster.any { point ->
+                    closedLoopLength(resolved, point)?.let { it < totalTraceCount } == true
+                }
+
+                if (!hasPrematureLoop) {
+                    cluster.forEach { point ->
+                        working.getValue(point).add(board.getValue(point).single())
+                    }
+                }
+                return
+            }
+
+            val point = cluster[index]
+            val candidates = board.getValue(point).toList()
+
+            for (shape in candidates) {
+                if (!isPossible(point, shape)) continue
+
+                val original = board.getValue(point).toSet()
+                try {
+                    board.getValue(point).apply {
+                        clear()
+                        add(shape)
+                    }
+                    fill(index + 1)
+                } finally {
+                    // Restore original candidates
+                    board.getValue(point).apply {
+                        clear()
+                        addAll(original)
+                    }
+                }
+            }
         }
 
-        private fun applyState(
-            coord: Point,
-            directions: Iterable<Direction>,
-            state: ConnectionState
-        ): Boolean = directions.fold(false) { changed, direction ->
-            setState(coord, direction, state) || changed
+        fill(0)
+        return working
+    }
+
+    private fun crossOutByClusters(totalTraceCount: Int): Boolean {
+        val clusters = findUndecidedClusters()
+        var changed = false
+        clusters.forEach { cluster ->
+            val supportedShapes = shapesThatWork(cluster, totalTraceCount)
+            cluster.forEach { point ->
+                val candidates = board.getValue(point)
+                val supported = supportedShapes.getValue(point)
+                if (candidates.retainAll(supported)) {
+                    changed = true
+                }
+            }
         }
+        return changed
+    }
+
+    fun closedLoopLength(loop: Map<Point, Char>, start: Point): Int? {
+        val startDirs = loop[start]?.let(shapes::get) ?: return null
+        var current = start
+        var incoming: Direction? = null
+        val visited = mutableSetOf(start)
+
+        while (true) {
+            val directions = loop[current]?.let(shapes::get) ?: return null
+            val backDirection = incoming?.turnOpposite()
+            if (backDirection != null && backDirection !in directions) return null
+
+            val outgoing = directions.firstOrNull { it != backDirection } ?: return null
+            val next = current.move(outgoing)
+
+            if (next == start) {
+                return visited.size.takeIf { outgoing.turnOpposite() in startDirs }
+            }
+            if (next !in loop || !visited.add(next)) return null
+
+            current = next
+            incoming = outgoing
+        }
+    }
+
+    private fun deduce(totalTraceCount: Int) {
+        while (true) {
+            while (crossOutImpossibleShapes()) {
+                // Keep applying local constraints until stable.
+            }
+            if (!crossOutByClusters(totalTraceCount)) return
+        }
+    }
+
+    fun part2(): Long {
+        deduce(board.size - walls.size)
+        return printTime(resolvedShapeMap().toList())
     }
 }
