@@ -13,6 +13,8 @@ class Day09(inputLines: List<String>) {
         'J' to setOf(UP, LEFT)
     )
 
+    private fun Char.dirs(): Set<Direction> = shapes.getValue(this)
+
     private val board = buildMap {
         inputLines.forEachIndexed { y, line ->
             line.forEachIndexed { x, c ->
@@ -27,6 +29,9 @@ class Day09(inputLines: List<String>) {
     }
 
     private val walls = board.filterValues { it.isEmpty() }.keys
+
+    private fun Map<Point, MutableSet<Char>>.shapesAt(point: Point): MutableSet<Char> =
+        getValue(point)
 
     private val microsecondsPerTrace =
         mapOf('|' to 2, '-' to 3, 'F' to 5, '7' to 7, 'L' to 11, 'J' to 13)
@@ -43,22 +48,20 @@ class Day09(inputLines: List<String>) {
         }.toMap()
 
     private fun isPossible(point: Point, shape: Char): Boolean {
-        val shapeDirs = shapes[shape]!!
         for (dir in Direction.entries) {
             val neighborPoint = point.move(dir)
             if (neighborPoint !in board || neighborPoint in walls) {
                 // Cannot point towards a wall or outside the board
-                if (dir in shapeDirs) return false
+                if (dir in shape.dirs()) return false
                 continue
             }
 
             // If neighbor points towards us, we must point back AND
             // If neighbor does not point towards us, we must not point towards it
-            val neighborShapes = board.getValue(neighborPoint)
-            val currentConnectsToNeighbor = dir in shapeDirs
+            val neighborShapes = board.shapesAt(neighborPoint)
+            val currentConnectsToNeighbor = dir in shape.dirs()
             val hasCompatibleNeighborShape = neighborShapes.any { neighborShape ->
-                val neighborDirs = shapes.getValue(neighborShape)
-                val neighborConnectsBack = dir.turnOpposite() in neighborDirs
+                val neighborConnectsBack = dir.turnOpposite() in neighborShape.dirs()
                 currentConnectsToNeighbor == neighborConnectsBack
             }
             if (!hasCompatibleNeighborShape) return false
@@ -122,28 +125,28 @@ class Day09(inputLines: List<String>) {
 
                 if (!hasPrematureLoop) {
                     cluster.forEach { point ->
-                        working.getValue(point).add(board.getValue(point).single())
+                        working.shapesAt(point).add(board.shapesAt(point).single())
                     }
                 }
                 return
             }
 
             val point = cluster[index]
-            val candidates = board.getValue(point).toList()
+            val candidates = board.shapesAt(point).toList()
 
             for (shape in candidates) {
                 if (!isPossible(point, shape)) continue
 
-                val original = board.getValue(point).toSet()
+                val original = board.shapesAt(point).toSet()
                 try {
-                    board.getValue(point).apply {
+                    board.shapesAt(point).apply {
                         clear()
                         add(shape)
                     }
                     fill(index + 1)
                 } finally {
                     // Restore original candidates
-                    board.getValue(point).apply {
+                    board.shapesAt(point).apply {
                         clear()
                         addAll(original)
                     }
@@ -161,7 +164,7 @@ class Day09(inputLines: List<String>) {
         clusters.forEach { cluster ->
             val supportedShapes = shapesThatWork(cluster, totalTraceCount)
             cluster.forEach { point ->
-                val candidates = board.getValue(point)
+                val candidates = board.shapesAt(point)
                 val supported = supportedShapes.getValue(point)
                 if (candidates.retainAll(supported)) {
                     changed = true
