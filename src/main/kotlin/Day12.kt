@@ -54,13 +54,7 @@ class Day12(input: String) {
         }
     }
 
-    data class RouteKey(
-        val depth: Int,
-        val roomId: Char,
-        val entry: Direction,
-        val exit: Direction
-    )
-
+    data class RouteKey(val depth: Int, val roomId: Char, val entry: Direction, val exit: Direction)
     private data class SearchState(val point: Point, val going: Direction)
     private data class SearchNode(val state: SearchState, val cost: Long)
 
